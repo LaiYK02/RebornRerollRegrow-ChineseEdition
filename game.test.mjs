@@ -35,6 +35,48 @@ function step(game, action, rng = () => 0) {
 const die = (n) => () => (n - 0.5) / 6;
 const ids = (g, id = actor(g)) => view(g, id).actions.map((a) => a.id);
 
+test("全局怪物等级跨玩家和存档共享，普通怪物杀死玩家后降一级，最低为零", () => {
+  let g = pair();
+  g.players[0].pos = 3;
+  g.players[0].atk = 2;
+  g.board[3].monster = "n01";
+  g.board[3].hp = 1;
+  step(g, "roll", die(1));
+  step(g, "attack", die(6));
+  assert.deepEqual(view(g, "b").monsterLevels, {
+    normal: 1,
+    elite: 0,
+    boss: 0,
+  });
+  step(g, ids(g)[0]);
+  g = restoreGame(JSON.parse(JSON.stringify(g)));
+  assert.equal(g.turn, "b");
+  g.players[1].pos = 8;
+  g.players[1].hp = 1;
+  g.board[8].monster = "n02";
+  step(g, "roll", die(1));
+  assert.deepEqual([g.battle.atk, g.battle.def, g.battle.hp], [4, 4, 2]);
+  step(g, "attack", die(1));
+  step(g, "defend", die(1));
+  assert.equal(g.players[1].pos, 1);
+  assert.deepEqual(view(g, "a").monsterLevels, {
+    normal: 0,
+    elite: 0,
+    boss: 0,
+  });
+  g.players[0].pos = 8;
+  g.players[0].hp = 1;
+  step(g, "roll", die(1));
+  assert.deepEqual([g.battle.atk, g.battle.def], [3, 3]);
+  step(g, "attack", die(1));
+  step(g, "defend", die(1));
+  assert.deepEqual(view(g, "b").monsterLevels, {
+    normal: 0,
+    elite: 0,
+    boss: 0,
+  });
+});
+
 test("五个独立座位有不同的默认棋色，第五位可行动并可重连", () => {
   const roster = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
     id: String(i),
@@ -1607,6 +1649,9 @@ function chooseAdventureAction(g, snapshot) {
   const p = snapshot.players.find((p) => p.id === snapshot.actor);
   const byId = (id) => options.find((a) => a.id === id);
   const score = (a) => value[a.card] || 0;
+  if (snapshot.phase === "upgrade" && options[0].label.includes("−1"))
+    return byId("upgrade:act") || byId("upgrade:def") || options[0];
+  if (byId("equipment")?.card === "c12") return byId("pass");
   if (snapshot.phase !== "upgrade" && g.phase === "replace") {
     const worst = options
       .filter((a) => a.id.startsWith("replace:"))
@@ -1620,8 +1665,10 @@ function chooseAdventureAction(g, snapshot) {
     (g.phase === "offer" || g.phase === "loot")
   )
     return [...options].sort((a, b) => score(b) - score(a))[0];
+  const hardestTier = Math.max(...Object.values(snapshot.monsterLevels));
+  const attackTarget = Math.max(3, Math.ceil((hardestTier + 8) / 3.5));
   const improve =
-    p.atk < 3
+    p.atk < attackTarget
       ? "atk"
       : p.def < Math.min(4, p.atk)
         ? "def"
@@ -1629,6 +1676,9 @@ function chooseAdventureAction(g, snapshot) {
           ? "atk"
           : "act";
   const priority = [
+    ...(snapshot.battle?.monster && snapshot.battle.round > 25
+      ? ["use:i04", "surrender", "confirmSurrender"]
+      : []),
     "challenge",
     ...(p.hp < 9 ? ["heal", "use:i02"] : []),
     "upgrade:" + improve,
@@ -1660,9 +1710,10 @@ for (const count of [1, 4, 5]) {
       );
       const rng = generator(13244);
       let actionsTaken = 0;
-      while (!g.winner && actionsTaken < 12000) {
-        const id = actor(g);
-        const snapshot = view(g, id);
+      while (!g.winner && actionsTaken < 20_000) {
+        const current = view(g, g.actor);
+        const id = current.actor;
+        const snapshot = id === g.actor ? current : view(g, id);
         const move = chooseAdventureAction(g, snapshot);
         assert.ok(move, "missing legal action during " + g.phase);
         act(g, id, move.id, rng);

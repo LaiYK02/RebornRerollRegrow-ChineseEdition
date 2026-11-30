@@ -46,6 +46,17 @@ function makeGameRoom(overrides = {}) {
   };
 }
 
+test("怪物等级按钮展开各级别的实时判定加成", () => {
+  const html = renderGame(
+    makeGameRoom({ monsterLevels: { normal: 2, elite: 0, boss: 4 } }),
+    false,
+  );
+  assert.match(html, /<details id="monster-levels"[^>]*><summary>.*?怪物等级/);
+  assert.match(html, /data-monster-tier="normal".*?普通怪物.*?2.*?\+2/);
+  assert.match(html, /data-monster-tier="elite".*?精英怪物.*?0.*?\+0/);
+  assert.match(html, /data-monster-tier="boss".*?头目.*?4.*?\+4/);
+});
+
 test("地图或战斗居中，其他骑士分列两侧，自己的面板在手牌前方", () => {
   const html = renderGame(makeGameRoom(), false);
   assert.match(

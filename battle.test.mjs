@@ -61,6 +61,65 @@ test("三相战印每五行动给攻击和防御各加一点，长矛只减二�
   assert.equal(s.battle.last.defense, 1);
 });
 
+test("坚壁塔盾使攻击判定减二，防御判定仍加三", () => {
+  const s = encounter("n01", { gear: ["c05"] });
+  play(s, "attack", die(4));
+  assert.equal(s.battle.last.attack, 2);
+  play(s, "defend", die(2));
+  assert.equal(s.battle.last.defense, 5);
+});
+
+test("杀死一只哥布林后，另一只立刻以同级加成攻击", () => {
+  const s = encounter("n04", { atk: 2 }, { monsterHp: 1 });
+  play(s, "attack", sixes);
+  assert.equal(s.monsterLevels?.normal, 1);
+  assert.equal(s.battle.attackRoll.id, "$monster:1");
+  assert.equal(s.battle.attackRoll.total, 4);
+  assert.deepEqual(
+    s.battle.enemies.map(({ atk, def }) => [atk, def]),
+    [
+      [4, 3],
+      [4, 3],
+    ],
+  );
+});
+
+test("精英史莱姆和分裂体分属不同等级，玩家放弃不降级", () => {
+  const s = encounter("e03", { atk: 2 }, { monsterHp: 1 });
+  play(s, "attack", sixes);
+  assert.equal(s.monsterLevels?.elite, 1);
+  assert.equal(s.battle.attackRoll.total, 3);
+  play(s, "defend", sixes);
+  play(s, "defend", sixes);
+  play(s, "surrender");
+  play(s, "confirmSurrender");
+  assert.equal(s.monsterLevels.elite, 1);
+  assert.equal(s.monsterLevels.normal ?? 0, 0);
+});
+
+test("原初之王与普通头目的等级独立", () => {
+  const s = state(hero("甲", { hp: 1 }));
+  s.monsterLevels = { normal: 4, elite: 2, boss: 5 };
+  startBattle(s, { attackerId: "甲", monsterId: "final" }, die(1));
+  assert.equal(s.battle.baseAtk, 4);
+  play(s, "attack", die(1));
+  play(s, "defend", die(1));
+  assert.deepEqual(s.monsterLevels, { normal: 4, elite: 2, boss: 5 });
+});
+
+test("七宗罪头目只改变头目等级，等级加成不增加生命值", () => {
+  const s = encounter("b06", { atk: 8 }, { monsterHp: 1 });
+  assert.equal(play(s, "attack", sixes).type, "monsterWin");
+  assert.deepEqual(s.monsterLevels, { boss: 1 });
+  s.players[0].atk = 1;
+  s.players[0].hp = 1;
+  startBattle(s, { attackerId: "甲", monsterId: "b06" });
+  assert.equal(s.battle.hp, 10);
+  play(s, "attack");
+  assert.equal(play(s, "defend").type, "monsterLoss");
+  assert.deepEqual(s.monsterLevels, { boss: 0 });
+});
+
 test("两只哥布林各自受伤并依次攻击，逃跑重遇保留两份生命", () => {
   const s = encounter("n04", { atk: 4, items: ["i04"] });
   assert.deepEqual(

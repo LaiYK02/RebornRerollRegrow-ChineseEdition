@@ -41,7 +41,7 @@ export const cards = {
     id: "c05",
     name: "坚壁塔盾",
     kind: "普通装备",
-    text: "攻击判定值 −3，防御判定值 +3。",
+    text: "攻击判定值 −2，防御判定值 +3。",
     quote: "",
     effects: [],
     copies: 1,
@@ -698,6 +698,16 @@ export const cards = {
     quote: "“天地与我并生，万物与我为一”",
   },
 };
+
+export const monsterTierLabels = {
+  normal: "普通怪物",
+  elite: "精英怪物",
+  boss: "头目",
+};
+
+export function monsterTier(id) {
+  return { n: "normal", e: "elite", b: "boss" }[id[0]];
+}
 
 export function monsterProfile(id, biome) {
   const { atk, def, hp } = cards[id];

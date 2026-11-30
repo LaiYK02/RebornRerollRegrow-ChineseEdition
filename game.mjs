@@ -47,6 +47,7 @@ const emptyMilestones = () => ({
   eliteKills: 0,
   bossKills: 0,
 });
+const initialMonsterLevels = () => ({ normal: 0, elite: 0, boss: 0 });
 
 function log(game, message) {
   game.log.push(message);
@@ -117,6 +118,7 @@ function board(rng) {
 }
 
 export function restoreGame(game, rng = Math.random, now = Date.now()) {
+  game.monsterLevels ??= initialMonsterLevels();
   game.startedAt ??= now;
   if (game.winner) game.finishedAt ??= now;
   for (const p of game.players) p.milestones ??= emptyMilestones();
@@ -334,6 +336,7 @@ export function newGame(roster, rng = Math.random, now = Date.now()) {
   return {
     players,
     upgrades: [],
+    monsterLevels: initialMonsterLevels(),
     rulesVersion,
     matchId: matchId(),
     startedAt: now,
@@ -391,6 +394,7 @@ function nextTurn(game, rng) {
         game.dice = saved.dice;
         restoreEnemyLanes(game);
         refreshAttackAllowance(game, next.id);
+        refreshBattleStats(game);
       } else if (tile.monster === saved.monster) resolveSpace(game, next, rng);
       else phase(game, "move");
     }
@@ -1933,6 +1937,7 @@ export function view(game, id, now = Date.now()) {
         ? "upgrade"
         : game.phase,
     round: game.round,
+    monsterLevels: game.monsterLevels ?? initialMonsterLevels(),
     elapsedMs: Math.max(0, (game.finishedAt ?? now) - (game.startedAt ?? now)),
     announcements: game.announcements || [],
     offlineVote: offlineVoteProgress(game),

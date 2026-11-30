@@ -1708,10 +1708,10 @@ app.addEventListener(
   "toggle",
   (e) => {
     const panel = e.target;
-    if (!panel.matches(".field-tools .field-panel[open]")) return;
-    for (const other of app.querySelectorAll(
-      ".field-tools .field-panel[open]",
-    )) {
+    if (!panel.matches(".field-panel[open]")) return;
+    const dock = panel.closest(".field-tools, .exit-dock");
+    if (!dock) return;
+    for (const other of dock.querySelectorAll(".field-panel[open]")) {
       if (other !== panel) other.open = false;
     }
   },

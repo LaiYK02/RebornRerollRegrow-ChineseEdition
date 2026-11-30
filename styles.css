@@ -1910,11 +1910,37 @@ html:has(body.playing) {
 #adventure-log .field-panel-body {
   width: min(208px, calc(100vw - 24px));
 }
-#player-milestones .field-panel-body {
+.exit-dock .field-panel-body {
   left: auto;
   right: 0;
-  width: min(335px, calc(100vw - 24px));
   color: #574a35;
+}
+#player-milestones .field-panel-body {
+  width: min(335px, calc(100vw - 24px));
+}
+.monster-level-list {
+  width: min(248px, calc(100vw - 24px));
+  margin: 0;
+  font-size: 13px;
+}
+.monster-level-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 6px 2px;
+}
+.monster-level-list > div + div {
+  border-top: 1px solid #d9c59e;
+}
+.monster-level-list dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.monster-level-list small {
+  margin-left: 5px;
+  color: #48604c;
 }
 .milestones-body section + section {
   margin-top: 8px;

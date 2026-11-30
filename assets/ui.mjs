@@ -1,4 +1,4 @@
-import { cards } from "../cards.mjs";
+import { cards, monsterTierLabels } from "../cards.mjs";
 export const esc = (x = "") =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -1155,6 +1155,20 @@ function milestones(players) {
   );
 }
 
+function monsterLevels(levels) {
+  const rows = Object.entries(monsterTierLabels).map(([tier, label]) => {
+    const level = esc(levels?.[tier] ?? 0);
+    return `<div data-monster-tier="${tier}"><dt>${label}</dt><dd>${level} 级 <small>攻防判定 +${level}</small></dd></div>`;
+  });
+  return (
+    '<details id="monster-levels" class="field-panel"><summary>' +
+    icon("skull") +
+    '怪物等级</summary><dl class="field-panel-body monster-level-list">' +
+    rows.join("") +
+    "</dl></details>"
+  );
+}
+
 export function offlineVotePrompt(g, actionable = true) {
   if (!g?.offlineVote || g.winner) return "";
   const { playerId, confirmed, required } = g.offlineVote;
@@ -1297,6 +1311,7 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
     "</div></div>" +
     '<div class="exit-dock">' +
     milestones(g.players) +
+    monsterLevels(g.monsterLevels) +
     (g.battle?.monster && !win
       ? '<button type="button" class="surrender-button"' +
         (surrender ? ' data-action="surrender"' : " disabled") +

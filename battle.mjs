@@ -1,4 +1,10 @@
-import { badgeBonus, cards, monsterProfile } from "./cards.mjs";
+import {
+  badgeBonus,
+  cards,
+  monsterProfile,
+  monsterTier,
+  monsterTierLabels,
+} from "./cards.mjs";
 
 const MONSTER = "$monster";
 const COMBAT_EVENT_LIMIT = 24;
@@ -173,7 +179,21 @@ function changeHP(s, id, delta) {
   }
 }
 
-function applyDamage(s, id, amount) {
+function changeMonsterLevel(s, change) {
+  const tier = monsterTier(s.battle.form);
+  if (!tier) return;
+  const levels = (s.monsterLevels ??= {});
+  const previous = levels[tier] ?? 0;
+  const level = Math.max(0, previous + change);
+  if (level === previous) return;
+  levels[tier] = level;
+  log(
+    s,
+    `${monsterTierLabels[tier]}${change > 0 ? "升" : "降"}至 ${level} 级。`,
+  );
+}
+
+function applyDamage(s, id, amount, source) {
   if (amount <= 0 || hp(s, id) <= 0) return 0;
   const before = hp(s, id);
   const f = s.battle.fighters[id];
@@ -190,6 +210,10 @@ function applyDamage(s, id, amount) {
     p.gear.splice(p.gear.indexOf("l04"), 1);
     p.hp = 10;
     log(s, `${p.name}消耗凤凰之泪，满血复活。`);
+  }
+  if (!hp(s, id) && s.battle.monster) {
+    if (id === MONSTER && source === s.battle.first) changeMonsterLevel(s, 1);
+    if (source === MONSTER && id === s.battle.first) changeMonsterLevel(s, -1);
   }
   return lost;
 }
@@ -267,12 +291,18 @@ function debuffed(s, id) {
   );
 }
 
-function monsterStats(s) {
-  const b = s.battle,
-    v = status(s, MONSTER),
-    target = player(s, b.first);
+function levelBonus(s, form = s.battle.form) {
+  return s.monsterLevels?.[monsterTier(form)] ?? 0;
+}
+
+function monsterStats(s, index = s.battle.targetIndex) {
+  const b = s.battle;
+  const enemy = b.enemies?.[index];
+  const focused = !enemy || index === b.targetIndex;
+  const v = focused ? status(s, MONSTER) : b.enemyFighters[index].status;
+  const target = player(s, b.first);
   let { atk, def } = b.base;
-  if (effect(s, "e01.1") && b.hp === 1) atk *= 2;
+  if (effect(s, "e01.1") && (focused ? b.hp : enemy.hp) === 1) atk *= 2;
   if (effect(s, "e05.1")) atk += 5;
   if (effect(s, "b02.2") && debuffed(s, b.first)) atk += 2;
   if (effect(s, "b06.3")) {
@@ -281,7 +311,12 @@ function monsterStats(s) {
   }
   atk += (v.growth || 0) + (v.rage || 0);
   def -= v.erosion || 0;
-  return { atk: Math.max(0, atk), def: Math.max(0, def), act: 1 };
+  const bonus = levelBonus(s, enemy?.form || b.form);
+  return {
+    atk: Math.max(0, atk + bonus),
+    def: Math.max(0, def + bonus),
+    act: 1,
+  };
 }
 
 function stats(s, id) {
@@ -293,7 +328,7 @@ function monsterDisplay(s) {
   return {
     atk,
     def,
-    baseAtk: s.battle.base.atk,
+    baseAtk: s.battle.base.atk + levelBonus(s),
     rageBonus: status(s, MONSTER).rage || 0,
     shieldMax: effect(s, "b05.3") ? 20 : 0,
   };
@@ -340,8 +375,14 @@ function displayEffects(s, target) {
 export function refreshBattleStats(s) {
   const b = s.battle;
   if (b.monster) Object.assign(b, monsterDisplay(s));
-  const enemy = activeEnemy(b);
-  if (enemy) Object.assign(enemy, { hp: b.hp, atk: b.atk, def: b.def });
+  b.enemies?.forEach((enemy, index) => {
+    if (index === b.targetIndex)
+      Object.assign(enemy, { hp: b.hp, atk: b.atk, def: b.def });
+    else {
+      const { atk, def } = monsterStats(s, index);
+      Object.assign(enemy, { atk, def });
+    }
+  });
   displayEffects(s, b);
   b.detail =
     b.phase === "done"
@@ -549,7 +590,7 @@ function setOutcome(s, result) {
 function explode(s) {
   const b = s.battle;
   b.exploded = true;
-  applyDamage(s, b.first, 8 + gearCount(s, b.first, "c17"));
+  applyDamage(s, b.first, 8 + gearCount(s, b.first, "c17"), MONSTER);
   if (b.monster !== "final" || hp(s, b.first) > 0) b.hp = 0;
   else if (b.hp <= 0) b.hp = b.maxHp;
 }
@@ -574,7 +615,7 @@ function checkEnd(s) {
   }
   if (b.hp <= 0 && effect(s, "b03.3") && !b.deathBurst) {
     b.deathBurst = true;
-    applyDamage(s, b.first, 3 + gearCount(s, b.first, "c17"));
+    applyDamage(s, b.first, 3 + gearCount(s, b.first, "c17"), MONSTER);
     log(s, `${name(s, MONSTER)}死亡时触发了反击。`);
   }
   const common = { monsterId: b.monster, playerId: b.first };
@@ -684,7 +725,7 @@ function adjusted(s, id, dice, type) {
     const tower = gearCount(s, id, "c05");
     mod +=
       type === "atk"
-        ? 2 * gearCount(s, id, "c01") + 3 * (spear - tower) - (v.sloth || 0)
+        ? 2 * gearCount(s, id, "c01") + 3 * spear - 2 * tower - (v.sloth || 0)
         : 2 * gearCount(s, id, "c02") +
           3 * (gearCount(s, id, "l05") + tower) -
           2 * spear;
@@ -859,7 +900,7 @@ function resolveStrike(s) {
     if (actor === MONSTER && effect(s, "e01.1") && b.hp === 1) amount *= 2;
     if (hp(s, target) <= 2 && gearCount(s, actor, "c10"))
       amount = Math.max(amount, hp(s, target));
-    damage = applyDamage(s, target, amount);
+    damage = applyDamage(s, target, amount, actor);
     if (actor === MONSTER && effect(s, "e04.1")) changeHP(s, actor, 1);
     if (target === MONSTER && effect(s, "b04.2") && damage)
       av.sloth = (av.sloth || 0) + damage;
@@ -888,7 +929,7 @@ function resolveStrike(s) {
       gearCount(s, target, "l02") +
       gearCount(s, target, "c17") +
       gearCount(s, actor, "c17");
-    thornDamage = applyDamage(s, actor, thorn);
+    thornDamage = applyDamage(s, actor, thorn, target);
     log(s, `${name(s, target)}的荆棘战甲反击，造成 ${thornDamage} 点伤害。`);
     if (actor === MONSTER && effect(s, "b04.2") && thornDamage)
       dv.sloth = (dv.sloth || 0) + thornDamage;
