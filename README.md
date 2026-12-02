@@ -2,6 +2,8 @@
 
 **Reborn, Reroll, Regrow**
 
+默认使用简体中文。打开右上角「设置」可切换 English 或调节音量，也可直接打开[英文试玩入口](https://laiyk02.github.io/RebornRerollRegrow-ChineseEdition/?lang=en)。同一联机房间的玩家可各自设置语言。
+
 一款中文版网页卡牌桌游。骑士掷骰走过四片地貌，收集装备和道具，挑战七宗罪头目。率先击败第 100 格的「原初之王」即可获胜。支持单人试炼和最多五人的局域网对局。
 
 ## 开始游戏

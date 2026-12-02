@@ -136,6 +136,23 @@ header .brand {
   margin-top: 5px;
   font-weight: 800;
 }
+.brand small[hidden] {
+  display: none;
+}
+:root[lang="en"] header {
+  gap: clamp(6px, 1.4vw, 18px);
+}
+:root[lang="en"] header .brand {
+  min-width: 0;
+}
+:root[lang="en"] .brand img,
+:root[lang="en"] header nav {
+  flex-shrink: 0;
+}
+:root[lang="en"] .brand-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
 nav {
   display: flex;
   gap: 10px;
@@ -224,6 +241,16 @@ nav .utility {
     0 8px 0 #fff1c7,
     0 10px 0 #31463f;
   transform: rotate(-2deg);
+}
+:root[lang="en"] .title-main {
+  width: min(92vw, 1220px);
+  white-space: normal;
+  text-wrap: balance;
+  font-size: clamp(36px, 6.6vw, 108px);
+  line-height: 1.11;
+}
+:root[lang="en"] .hero-title .subtitle {
+  letter-spacing: 0.075em;
 }
 .hero-title .subtitle {
   display: inline-flex;
@@ -576,6 +603,43 @@ nav .utility {
 .modal.wide {
   width: min(920px, 100%);
 }
+.locale-settings {
+  display: grid;
+  gap: 10px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid #d1be91;
+  border-radius: 7px;
+  background: #fff5da;
+}
+.settings-row label {
+  font-weight: 750;
+}
+.settings-row select {
+  inline-size: 100%;
+}
+.settings-volume {
+  grid-template-columns: minmax(70px, 1fr) minmax(0, 2fr) minmax(42px, auto);
+}
+.settings-volume input[type="range"] {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: #1d7675;
+}
+.settings-volume output {
+  color: #385b50;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: end;
+}
 .panel-heading {
   display: flex;
   justify-content: space-between;
@@ -903,6 +967,13 @@ nav .utility {
   display: grid;
   grid-template-rows: auto minmax(255px, 1fr) auto;
   gap: clamp(6px, 1vh, 12px);
+}
+:root[lang="en"] body {
+  min-width: 0;
+}
+:root[lang="en"] .game,
+:root[lang="en"] .hand-dock {
+  grid-template-columns: minmax(0, 1fr);
 }
 .game:has(.battle) {
   --battle-stage-height: clamp(330px, calc(100svh - 410px), 670px);
@@ -1942,6 +2013,13 @@ html:has(body.playing) {
   margin-left: 5px;
   color: #48604c;
 }
+:root[lang="en"] .monster-level-list > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+:root[lang="en"] .monster-level-list small {
+  display: block;
+  margin: 1px 0 0;
+}
 .milestones-body section + section {
   margin-top: 8px;
   padding-top: 7px;
@@ -2496,6 +2574,33 @@ html:has(body.playing) {
   nav button[data-do="atlas"] span,
   nav button[data-do="rules"] span {
     display: none;
+  }
+}
+@media (max-width: 620px) {
+  :root[lang="en"] .combat-stats span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: clamp(8px, 2vw, 11px);
+  }
+  :root[lang="en"] .game-nav .dock-small {
+    font-size: 10px;
+  }
+  :root[lang="en"] .field-panel summary {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  :root[lang="en"] .game-dock {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+@media (max-width: 520px) {
+  :root[lang="en"] nav button:is([data-do="atlas"], [data-do="rules"]) span {
+    display: none;
+  }
+  :root[lang="en"] .brand .brand-name {
+    display: block;
+    font-size: clamp(12px, 3.5vw, 16px);
+    text-wrap: balance;
   }
 }
 @media (prefers-reduced-motion: reduce) {

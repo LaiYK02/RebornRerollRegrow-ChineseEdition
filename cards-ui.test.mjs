@@ -4,6 +4,7 @@ import { readFile, access } from "node:fs/promises";
 import { cards } from "./cards.mjs";
 import { newGame, view } from "./game.mjs";
 import { startBattle } from "./battle.mjs";
+import { setLanguage } from "./assets/i18n.mjs";
 import * as ui from "./assets/ui.mjs";
 const { art, battle, board, game: renderGame } = ui;
 
@@ -55,6 +56,77 @@ test("怪物等级按钮展开各级别的实时判定加成", () => {
   assert.match(html, /data-monster-tier="normal".*?普通怪物.*?2.*?\+2/);
   assert.match(html, /data-monster-tier="elite".*?精英怪物.*?0.*?\+0/);
   assert.match(html, /data-monster-tier="boss".*?头目.*?4.*?\+4/);
+});
+
+test("English localizes static screen and accessibility labels without changing action IDs", () => {
+  setLanguage("en");
+  try {
+    const profile = { name: "Aster", color: ui.palette[0] };
+    const menu = ui.menu(profile, true);
+    assert.match(menu, /Reborn, Reroll, Regrow/);
+    assert.match(menu, /aria-label="Inspect the starting knight"/);
+    assert.match(menu, /data-do="create"[^>]*>.*Create Room/s);
+    assert.doesNotMatch(menu, /\p{Script=Han}/u);
+    const room = makeGameRoom({
+      prompt: "Choose a reward",
+      phase: "offer",
+      log: ["The adventure begins."],
+    });
+    room.game.players.forEach((player) => {
+      player.name = "Knight " + player.id;
+    });
+    room.game.actions = [
+      { id: "take:i02", label: "Minor Healing Potion", card: "i02" },
+    ];
+    const game = renderGame(room, false);
+    assert.match(game, /title="Elapsed time"/);
+    assert.match(game, /aria-label="Other knights"/);
+    assert.match(
+      game,
+      /Choose a Reward Card.*data-card-choice="take:i02".*alt="Minor Healing Potion".*Recover 2 HP\./,
+    );
+    assert.match(game, /Monster Levels.*Attack and defense checks/);
+    assert.doesNotMatch(game, /5 copies|\p{Script=Han}/u);
+    assert.equal(ui.regionLabel("rainforest"), "Rainforest");
+    assert.equal(ui.tileLabel("legendaryChest"), "Legendary Treasure");
+    const lobby = ui.lobby({
+      ...room,
+      players: room.game.players,
+      address: "127.0.0.1",
+      addresses: [
+        { address: "127.0.0.1", name: "本机", url: "http://127.0.0.1:3633" },
+      ],
+    });
+    assert.match(lobby, /Adventure Lobby.*This computer.*Start Game/);
+    assert.doesNotMatch(lobby, /\p{Script=Han}/u);
+  } finally {
+    setLanguage("zh");
+  }
+});
+
+test("English PvP separates fighter roles and localizes player-facing combat controls", () => {
+  setLanguage("en");
+  try {
+    const state = newGame(
+      roster.map((player) => ({ ...player, name: "Knight " + player.id })),
+    );
+    startBattle(state, { attackerId: "0", defenderId: "2" });
+    const g = view(state, "0");
+    g.battle.attackRoll = { id: "0", total: 2 };
+    g.battle.defenseRoll = { id: "2", total: 5 };
+    g.battle.strikeResultKind = "defense";
+    g.battle.strikeResult = "Defense succeeded";
+    const html = battle(g);
+    assert.match(html, /Knight Duel · Round 1/);
+    assert.match(
+      html,
+      /data-combatant="2".*Challenger.*Defense check.*Defense succeeded.*data-combatant="0".*Defending Champion.*Attack check/,
+    );
+    assert.match(html, /aria-label="Special Effects".*Buffs.*Debuffs/);
+    assert.doesNotMatch(html, /\p{Script=Han}/u);
+  } finally {
+    setLanguage("zh");
+  }
 });
 
 test("地图或战斗居中，其他骑士分列两侧，自己的面板在手牌前方", () => {

@@ -43,8 +43,10 @@ const colors = [
   "#cb932d",
   "#648b51",
 ];
-const bridgePage =
-  '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>正在连接房间</title><p>正在连接房间…</p><script src="/connect.mjs" type="module"></script></html>';
+function bridgePage(english) {
+  const title = english ? "Connecting to the room" : "正在连接房间";
+  return `<!doctype html><html lang="${english ? "en" : "zh-CN"}"><meta charset="utf-8"><title>${title}</title><p>${title}…</p><script src="/connect.mjs" type="module"></script></html>`;
+}
 const bridgeScript = `
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') === 'create' ? 'create' : 'join';
@@ -57,7 +59,8 @@ if (window.opener) {
   } catch {}
   window.opener = null;
 }
-location.replace('/?mode=' + mode + location.hash);
+const lang = params.get('lang') === 'en' ? '&lang=en' : params.get('lang') === 'zh' ? '&lang=zh' : '';
+location.replace('/?mode=' + mode + lang + location.hash);
 `;
 
 function fail(status, code, message) {
@@ -181,7 +184,7 @@ function selectAddress(addresses, requested) {
   return match;
 }
 
-async function serveStatic(req, res, path) {
+async function serveStatic(req, res, path, english) {
   if (req.method !== "GET" && req.method !== "HEAD")
     fail(405, "METHOD", "此请求方法不适用。");
   if (path === "/connect" || path === "/connect.mjs") {
@@ -189,7 +192,7 @@ async function serveStatic(req, res, path) {
     return reply(
       res,
       200,
-      req.method === "HEAD" ? "" : isPage ? bridgePage : bridgeScript,
+      req.method === "HEAD" ? "" : isPage ? bridgePage(english) : bridgeScript,
       types[isPage ? ".html" : ".mjs"],
     );
   }
@@ -320,13 +323,20 @@ export function createRoomServer({ now = Date.now, offlineMs = 25_000 } = {}) {
       ) {
         fail(403, "HOST", "请使用房主分享的网络地址。");
       }
-      let path;
+      let path, requestUrl;
       try {
-        path = decodeURIComponent(new URL(req.url, origin).pathname);
+        requestUrl = new URL(req.url, origin);
+        path = decodeURIComponent(requestUrl.pathname);
       } catch {
         fail(400, "BAD_PATH", "无效的地址。");
       }
-      if (!path.startsWith("/api/")) return await serveStatic(req, res, path);
+      if (!path.startsWith("/api/"))
+        return await serveStatic(
+          req,
+          res,
+          path,
+          requestUrl.searchParams.get("lang") === "en",
+        );
       if (
         (req.headers.origin && req.headers.origin !== origin.origin) ||
         req.headers["sec-fetch-site"] === "cross-site"

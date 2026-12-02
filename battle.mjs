@@ -423,7 +423,14 @@ function combatFrame(s) {
 function recordBattleEffect(s, card, kind, target, changes) {
   s.battleEffectSequence = (s.battleEffectSequence ?? 0) + 1;
   const events = (s.battleEffectEvents ??= []);
-  events.push({ seq: s.battleEffectSequence, card, kind, target, changes });
+  events.push({
+    seq: s.battleEffectSequence,
+    card,
+    kind,
+    target,
+    changes,
+    monster: s.battle.monster,
+  });
   if (events.length > COMBAT_EVENT_LIMIT) events.shift();
 }
 

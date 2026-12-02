@@ -1,0 +1,247 @@
+Reborn, Reroll, Regrow
+
+Game Rules
+
+1. Objective and starting stats
+
+The first player to defeat the Final Boss wins. When you reach the Finish space, you may fight the Final Boss or decline the challenge and return to Start. If you return to Start this way, immediately take one upgrade and keep your equipment.
+
+All players begin on the Start space with 1 Attack Point, 1 Defense Point, 1 Action Point, and 10 Hit Points (HP). Your maximum HP is fixed at 10. You have 3 additional equipment slots and may carry up to 5 items. Only Attack Points, Defense Points, and Action Points can be upgraded.
+
+The game supports 1 to 5 players.
+
+When the game asks you to assign an upgrade, immediately choose Attack, Defense, or Action and add 1 point before play continues. Random upgrades apply immediately.
+
+2. Movement and board spaces
+
+Roll one die for movement and move that many spaces. The Borrowed Die lets you roll an extra die during movement. The board has 100 spaces, each with a designated type. Each new game shuffles the spaces within each region while preserving the number of spaces of each type. Start is always space 1, and Finish is always space 100.
+
+After each roll, review the dice and use any applicable items before selecting Confirm. Movement rolls also preview your route and expected landing space. Once you confirm, the game continues with movement, combat, or effect resolution. Landing actions appear after the movement animation.
+
+Once the landing space is resolved, the turn passes automatically if you have no available actions. If you can still use an item, you may use it or end your turn manually.
+
+• Start. Begin the game here. When you die, return here to respawn.
+• Finish (Victory space). The Final Boss awaits here. See section 1.
+• Monster. The space determines the encounter tier. On a Normal or Elite space, draw one random monster card of the matching tier. Each of the Seven Sins bosses has its own Boss space. A monster stays on its space until defeated.
+• Common Treasure. Choose one of three pieces of common equipment and take it.
+• Legendary Treasure. These spaces appear only in the Volcano region. Choose one of three pieces of legendary equipment and take it.
+• Item. Choose one of three items and take it.
+• You may decline a Treasure or Item reward.
+• Portal. Move to the paired portal and resolve the landing space. Each portal works in both directions.
+• Rest. Either recover 5 HP or roll for an upgrade. On a 1–4, gain nothing. On a 5–6, immediately take one upgrade.
+• Battle. Eligible players can duel across Battle spaces at any distance. See section 4 for when a duel starts.
+• Trap. Choose a stat you have permanently upgraded and reduce it by 1, to a minimum of 1. Skip this effect if you have no permanent upgrades.
+
+Before claiming an item or piece of equipment, you may read its card text and then confirm. If you are at capacity, replace a card of the same category or decline the new card. If you already have one parity charm equipped, you must replace it to equip the other.
+
+Special terrain
+
+The board runs through the Plains, Desert, Rainforest, and Volcano in that order. Each region covers 25 spaces. Each terrain effect can trigger at most once per turn. Resolve terrain before same-space skirmishes and space effects.
+
+• Plains. No special effect.
+• Desert. When you land in the Desert, move back one space before resolving your final landing space. If a banana peel makes you stop, resolve the space where you slipped and skip the backward step.
+• Rainforest. Make a check before moving from this space by choice. On a 1–2, you cannot move and you keep any item used to attempt the move. On a 3–6, you may move. Once you pass the check, regular movement, Stepstone Charm, and Homesick all use the same result for the rest of that turn.
+• Volcano. When you land here, lose 1 HP.
+
+3. Combat and rewards
+
+1. When you attack, roll one die per Attack Point and add the dice to get your attack result. Your Action Points determine how many attacks you can make.
+2. When you defend, roll one die per Defense Point and add the dice to get your defense result. Monsters and the Seven Sins bosses use their Attack and Defense stats directly. Calculate the Final Boss's base results as described in section 6. Apply any equipment or effect modifiers to the relevant result.
+3. Subtract the defense result from the attack result to get the damage check result. On a result above 0, the attack succeeds and deals 1 point of actual damage. On a result of 0 or less, it deals no damage.
+
+Each monster in a group tracks its own HP. Attack the leftmost surviving monster first, then the one on the right. During the monsters' attack phase, every surviving monster that can attack does so in order from left to right. Make a separate defense check against each attack.
+
+Normal monsters, Elite monsters, and Seven Sins bosses each share a level across the whole game. All three tiers start at level 0. When a player kills a monster, its tier gains one level. When a monster kills a player, its tier loses one level, to a minimum of 0. Each level adds 1 to both attack and defense results for every monster of that tier. The Primordial King uses its own rules.
+
+Each monster in a group counts separately. Level changes apply immediately to surviving monsters of the same tier. Surrendering resolves the battle as a player death and leaves the monster's level as it was. Open Monster Levels in the lower-right corner to see each tier's current level and bonuses.
+
+When you defeat a monster, claim the rewards for its tier.
+
+• Normal. Gain 1 item.
+• Elite and Seven Sins bosses. Immediately gain a permanent +1 to Attack, Defense, or Action, with an equal chance for each stat. Then take one of three pieces of legendary equipment, or decline the equipment reward.
+
+When you die, return to Start and recover to 10 HP. Respawning grants no upgrade by itself. Outside a player duel, discard one piece of legendary equipment if you have any. If Homeward Seal triggers and is discarded when you die, it counts toward that discard. If you die fighting a monster, reset the encounter to its starting state.
+
+Starting in round 10, returning to Start with Attack, Defense, and Action all at 1 triggers a full-screen announcement. The first says “Reborn: [player name] is still a lowly recruit.” Later returns that meet the conditions say “Reborn: [player name] respawned. Again. Damn it.”
+
+During a monster battle, you may select Surrender. Confirm to resolve the battle as a death, or cancel to continue fighting. If you use an item to escape a Normal, Elite, or Seven Sins encounter, the monsters retain their current HP and any split forms.
+
+4. Encounters between players
+
+Same-space skirmish. After resolving terrain, if the arriving player shares a space with another player and no formal duel begins there, both players make a check. Start is exempt. The player with the lower result moves back one space. On a tie, both roll again. After the skirmish, only the arriving player resolves their final space. The same rule applies when Trespasser's Barricade pushes the arriving player back.
+
+Battle space duel (PvP). If two eligible players share a Battle space, a formal duel begins immediately. If several eligible players are there, challenge the one who arrived first. If neither a duel nor a skirmish starts on the current space, challenge the earliest eligible arrival on another Battle space. The player who arrived first is the defending champion and attacks first. Offline players and players equipped with the Truce Banner are exempt from formal duels.
+
+In a standard duel settlement, the loser permanently gains 1 Defense Point and respawns at Start without discarding equipment. The loser also chooses a stat to increase permanently for the winner by 1. If the winner personally dispelled Chivalry during that duel, they receive the loot only. For loot, the winner chooses one of the loser's face-up equipment cards or face-down item cards.
+
+After five consecutive complete duel rounds with zero actual damage to either player, compare their current HP. The player with more HP wins and the standard duel settlement applies. Equal HP ends the duel in a draw, with neither player receiving an upgrade or loot.
+
+A player who disconnects during a duel forfeits and returns to Start. Both players keep their cards. The winner chooses one of their own stats to increase permanently by 1. If both players disconnect at the same time, both return to Start.
+
+A full-screen announcement appears when a player disconnects. Outside a duel, all currently online players must confirm before a disconnected player's turn is skipped. If that player reconnects before the vote is complete, the vote is cancelled.
+
+5. Status effects
+
+• Debuff. Negative numerical modifiers stack. Debuffs can be dispelled.
+• Buff. Positive numerical modifiers stack. Buffs can be dispelled.
+• Disarmed. You cannot attack on your next turn. You may still act this turn if you have Action Points remaining. This status can be dispelled.
+• Stunned. You cannot attack or defend on your next turn. Stun does not stack and can be cleansed.
+
+6. Monster cards
+
+Monster stats are listed in the order Attack / HP / Defense. Each boss has three numbered effects. The Final Boss draws from these effects.
+
+Normal monsters
+
+Slime          3 / 2 / 2
+Skeleton       3 / 2 / 3
+Ghost          5 / 2 / 2
+Goblin pair    3 / 2 / 2 each
+Zombie         4 / 2 / 3
+
+Elite monsters
+
+The stats below apply in the Plains and Desert. Rainforest elites gain +1 each to Attack, Defense, and HP. Volcano elites gain +2 to each. Monster spaces from 76 to 100 feature Elite monsters or bosses.
+
+• Minotaur   5 / 4 / 7. Its Attack and actual damage double at 1 HP.
+• Orc   6 / 4 / 5. The Orc recovers 1 HP after each successful defense.
+• Elite Slime   5 / 5 / 4. When it dies, two normal Slimes appear at the same time. Follow the rules for groups of monsters in section 3. Keep any attacks you have left this round. Defeat both Slimes to claim the reward.
+• Vampire   6 / 4 / 6. The Vampire recovers 1 HP each time its attack succeeds.
+• Werewolf   5 / 4 / 7. The Werewolf gains 5 Attack and 5 HP.
+
+Bosses
+
+Jiahao, King of Pride   14 / 8 / 15
+① Pride deals +1 actual damage.
+② Each time the player fails a defense check, Pride may immediately attack again. The player may defend against this attack.
+③ Pride blocks escape items. The player may still confirm Surrender and resolve the battle as a death.
+“A king’s fate is to bear this broken world alone. I ask no one to understand.”
+
+Red-Eye, King of Envy   10 / 6 / 9
+① At the start of battle, the player takes −2 to attack and defense results until the battle ends. This effect can be dispelled.
+② While the player has a debuff, Envy gains 2 Attack.
+③ Envy curses the player, disabling their equipment. The curse can be cleansed.
+“So you got a little lucky. What’s there to brag about?”
+
+Captain Tilt, King of Wrath   8 / 10 / 6
+① Wrath gains 1 Attack each round.
+② Each time Wrath is attacked, it gains 2 Attack. Reset the bonus from this effect after Wrath attacks.
+③ When Wrath dies, it deals 3 actual damage to the player. If this kills the player too, the player loses the battle.
+“Well, well, well. Who’s tilted now?”
+
+The Slacker King, Lord of Sloth   10 / 5 / 11
+① Swap the player's Attack Points and Defense Points.
+② For each point of damage the player deals to Sloth, that player takes −1 to attack results until the battle ends. This effect can be dispelled.
+③ If all dice the player rolls for a check show the same number, the check fails. Ignore this effect when rolling only one die.
+“Work hard or slack off? I work hard at slacking off.”
+
+The Hamster King, Lord of Greed   8 / 6 / 9
+① If the damage check result is even, Greed is immune to that damage.
+② When attacking, Greed ignores half the player's defense result. Round the amount ignored down.
+③ Greed carries a shield with 20 durability. Each point of durability spent blocks 1 point of the player's attack result.
+“Just a hundred million more. Then I’ll quit.”
+
+Bottomless Belly, King of Gluttony   4 / 10 / 23
+① Gluttony loses 2 Defense each round. Hexbreaker Nail can remove this effect, and Binding Shackles can disable it before combat.
+② At the end of round 10, Gluttony detonates, dealing 8 actual damage to the player.
+③ For each piece of equipment the player has, Gluttony gains 1 Attack and 1 Defense.
+“Hungry! Want num-nums!”
+
+The Dirty Old Man, King of Lust   3 / 5 / 4
+① The player rolls a single die for each check. An unmodified 1–3 fails and an unmodified 4–6 succeeds. This overrides roll modifiers and other effects that change success or failure. Sigil of Certainty takes priority. Action Points still determine the number of attacks.
+② If the player's attack result is odd (including 1), the player is Disarmed on their next turn.
+③ While the player is Disarmed, Lust deals +1 actual damage.
+“Nothing special. Just especially thirsty.”
+
+Final Boss — The Primordial King (Th€ ★ K!nG)
+
+The Final Boss has 15 HP. Its base attack result equals four times the player's Defense Points. Its base defense result equals four times the player's Attack Points. Draw one effect at random from each of the seven bosses above. The Final Boss uses all seven effects drawn.
+
+If the Primordial King draws the self-destruct effect, it detonates at the end of round 10 or when defeated, dealing 8 actual damage. The challenger wins only if they survive the blast. If the challenger dies, they return to Start and the Primordial King survives.
+
+If you successfully use an item to escape after entering the Final Boss battle, immediately return to Start and resolve the legendary equipment discard as for a defeat.
+“Born with heaven and earth, one with all things.”
+
+7. Common equipment
+
+01 Linebreaker Blade. Add 2 to your attack results.
+02 Guard Shield. Add 2 to your defense results.
+03 Lucky Copper. Add 1 to all your dice check results.
+04 Reckless Spear. Add 3 to your attack results and subtract 2 from your defense results.
+05 Bastion Shield. Subtract 2 from your attack results and add 3 to your defense results.
+06 Fleetfoot Boots. Move one extra space.
+07 Charm of Evens. Treat your check results as even while keeping their numerical values. You cannot equip this charm and the Charm of Odds together.
+08 Charm of Odds. Treat your check results as odd while keeping their numerical values. You cannot equip this charm and the Charm of Evens together.
+09 Opening Blades. After using all attacks on your first attack turn, you may repeat the same number of attacks or proceed directly to defense.
+10 Executioner's Axe. Your attack can instantly kill an enemy with 2 HP or less.
+11 Trespasser's Barricade. When another player reaches your space, that player moves back two spaces.
+12 Gambler's Bracer. After a successful defense, you may make a check. On a 1–3, lose 1 HP. On a 4–6, recover 1 HP.
+14 Armory Key. Common and Legendary Treasure spaces offer one additional piece of equipment to choose from.
+15 Supply Key. Item spaces offer one additional item to choose from.
+16 Sacrificial Effigy. When you die, discard this card in place of one piece of legendary equipment.
+17 Blood Pact. Increase the actual damage you deal and the actual damage you take by 1.
+
+8. Legendary equipment
+
+For the legendary equipment discard after death, see section 3.
+
+01 Binding Shackles. Before fighting a monster with special effects, choose one of its effects to disable.
+02 Soulcleaver. Deal +1 actual damage.
+03 Sigil of Certainty. Your damage checks always succeed. This effect takes priority over Lust's single-die rule.
+04 Phoenix's Tear. Revive once at full HP, then discard this card.
+05 Thorn Armor. Add 3 to your defense result. After a successful defense, deal 1 actual damage back to the attacker, plus 1 more for every full 5 points by which your defense result exceeds their attack result.
+06 Shock Hammer. If your attack result is even, you may Stun the enemy for one turn. The current turn counts as that turn.
+07 Adversity Crest. At 6 HP or more, gain 1 Attack Point. At 5 HP or less, gain 1 Defense Point.
+08 Truce Banner. You are immune to player duels (PvP).
+09 Duelist's Bloodblade. During a player duel, subtract 2 from your attack and defense results and deal +2 actual damage.
+10 Calamity Cloak. You are immune to all special terrain effects, including the Desert's backward step, the Rainforest movement check, and Volcano damage.
+11 Wayfarer's Healing Boots. Recover 1 HP each time you move.
+12 Sanguine Chalice. Each round, after dealing damage, you may make a check. On a 4–6, recover 1 HP. On a 1–3, the check fails.
+13 Homeward Seal. When you return to Start, permanently gain 1 Attack Point, 1 Defense Point, and 1 Action Point, then discard this card. It triggers whether you return alive or after death.
+14 Threefold War Sigil. For every 5 Action Points you have, gain 1 additional Attack Point and 1 additional Defense Point.
+15 Siming, Blade of Fate. Once per battle, you may prevent an instance of lethal damage.
+16 Bottomless Satchel. You may carry any number of items. If you lose this card, discard all your items. Gearlock Hex cannot target the satchel.
+17 Training Badge. Immediately choose Attack, Defense, or Action and add 2 points to that stat. If you lose the badge, remove its bonus. Chivalry's fixed stats take priority.
+
+9. Items
+
+01 Fate Prism. Once a check has a result, turn a success into a failure or a failure into a success. Keep the original dice and numerical result. Use it on Rainforest checks, Rest upgrade checks, and combat checks that allow reversal. (3 copies)
+  “Change the outcome all you like. They’re still not into you.”
+02 Minor Healing Potion. Recover 2 HP. (5 copies)
+  “It was a small kindness they barely thought about. You’ll remember it all your life.”
+03 Keenblade Oil. Use only before rolling your attack dice. Your next attack deals +1 actual damage. (3 copies)
+  “Some words hurt twice as much once you say them out loud.”
+04 Coward. Escape a monster battle. You gain no rewards from that battle. (3 copies)
+  “That’s you in love. Even when you’ve lost, you’re too scared to lose for good.”
+05 Stepstone Charm. Move forward one space. You may skip your current space. If you start in the Rainforest, you must pass its movement check first. (5 copies)
+  “However far I take you, you’re no closer to them.”
+06 Reset Card. Immediately redistribute all assigned stat points, leaving at least 1 point each in Attack, Defense, and Action. You may use this card in combat. (2 copies)
+  “No amount of starting over will make them fall for you.”
+07 Flash of Insight. Choose a stat and increase it by 1 for the current battle. (5 copies)
+  “They only think of you when they’ve got time to kill.”
+08 Reroll Token. Spend this card to repeat a check. (3 copies)
+  “Play it all again. It still ends the same way.”
+09 Borrowed Die. You may roll one extra die this phase. You may use this item in any phase, including movement. (3 copies)
+  “Luck has never smiled on anyone holding out for one more chance to see them.”
+10 King of Trash. Place a banana peel on your current space. A player who passes over it uses up the peel, stops, and resolves that space. They may use Cleanse to continue their original move. (5 copies)
+  “You want them to stop for you. They’ve already made up their mind to leave.”
+11 Homesick. Use during movement to return to Start and recover 3 HP. If you have already passed the Rainforest check this turn, you may use it immediately. (5 copies)
+  “You go back to the place you met. Only then does it sink in. They’re gone.”
+12 Hexbreaker Nail. Choose one special effect on a monster and remove it. You cannot use this item in a player duel. (3 copies)
+  “That relationship still has you under its spell.”
+13 Gearlock Hex. Use only in a player duel. Choose one piece of your opponent's equipment and disable it for the duel. This effect can be cleansed and ends when the duel ends. (3 copies)
+  “Your memories are the only place you can keep them under lock and key.”
+14 Cleanse. Dispel one cleansable buff or debuff from yourself or your opponent. You may also spend this card after slipping on a banana peel to continue moving. (3 copies)
+  “Can you wash away the ache of missing them?”
+15 Greater Cleanse. Choose one character and one category of cleansable effects. Confirm to dispel either all of that character's cleansable buffs or all of their cleansable debuffs. (2 copies)
+  “You still miss them. That ache won’t wash away.”
+16 Chivalry. During a player duel, set both players' Action Points to 1 and their Attack and Defense Points to 2. This is a debuff and can be cleansed. (1 copy)
+  “Even if you stood on the same starting line, they wouldn’t run to you.”
+17 Snare Cord. Choose a player. Subtract 2 from that player's movement result on their next movement turn. (2 copies)
+  “All you did was slow them down on their way out.”
+18 Golden Die. Choose the number the next die rolled will show. (2 copies)
+  “You can choose how the die lands. You can’t choose whether they look back.”
+19 Fate Weight. Add 2 to a check result or subtract 2 from it. (5 copies)
+  “You worry about losing them. They barely give you the time of day.”
+
+Use Cleanse or Greater Cleanse only when there is an eligible effect to dispel. You may cancel after opening the selection menu and keep the item. Gluttony's Defense loss is a boss ability. Follow the instructions on its card to disable or remove it.

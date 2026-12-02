@@ -1,4 +1,5 @@
 import { cards, monsterTierLabels } from "../cards.mjs";
+import { t, cardFor } from "./i18n.mjs";
 export const esc = (x = "") =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -48,6 +49,8 @@ const paths = {
   step: '<path d="m3 17 6-1 1-10 5 1 1 7 5 3v3H3z"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7h.1m5 5h.1m5 5h.1"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3"/><path d="M9.5 3h5l.7 2.7 1.7 1 2.8-.8 2.5 4.3-2 2v1.8l2 2-2.5 4.3-2.8-.8-1.7 1-.7 2.5h-5l-.7-2.5-1.7-1-2.8.8-2.5-4.3 2-2v-1.8l-2-2 2.5-4.3 2.8.8 1.7-1z"/>',
   copy: '<path d="M7 7V3h13v14h-4"/><rect x="3" y="7" width="13" height="14" rx="2"/>',
   heart: '<path d="M12 21 3 12C-2 3 9 0 12 8c3-8 14-5 9 4z"/>',
 };
@@ -60,7 +63,7 @@ export function art(id, cls = "") {
     '<img class="' +
     cls +
     '" alt="' +
-    esc(cards[id]?.name || (id === "knight" ? "骑士" : "")) +
+    esc(id === "knight" ? t("骑士", "Knight") : cardFor(id)?.name) +
     '" src="./assets/cards/' +
     (cards[id] ||
     ["knight", "magicdie", "camp", "portal", "chest", "bag"].includes(id)
@@ -81,7 +84,10 @@ export function cardEffects(card) {
       (effect) =>
         "<span>" +
         textLines(
-          effect.replace(/\s*[（(]\s*(?:仅\s*)?\d+\s*张\s*[）)]\s*$/u, ""),
+          effect.replace(
+            /\s*[（(]\s*(?:(?:仅\s*)?\d+\s*张|(?:only\s+)?\d+\s+cop(?:y|ies))\s*[）)]\s*$/iu,
+            "",
+          ),
         ) +
         "</span>",
     )
@@ -106,27 +112,37 @@ export const palette = [
   "#648b51",
 ];
 export const regions = [
-  ["plain", "晨曦平原", "leaf", "#c9e3a4"],
-  ["desert", "流金沙漠", "desert", "#f3d79b"],
-  ["rainforest", "翡翠雨林", "forest", "#9fd3ae"],
-  ["volcano", "余烬火山", "fire", "#e9b1a4"],
+  ["plain", "晨曦平原", "leaf", "#c9e3a4", "Plains"],
+  ["desert", "流金沙漠", "desert", "#f3d79b", "Desert"],
+  ["rainforest", "翡翠雨林", "forest", "#9fd3ae", "Rainforest"],
+  ["volcano", "余烬火山", "fire", "#e9b1a4", "Volcano"],
 ];
 export const tiles = {
-  start: ["起点", "flag", "#379566"],
-  finish: ["终点", "crown", "#a74832"],
-  normal: ["普通怪物", "skull", "#64774a"],
-  elite: ["精英怪物", "skull", "#895c9b"],
-  boss: ["七宗罪头目", "crown", "#ad4c44"],
-  chest: ["普通宝箱", "chest", "#997122"],
-  legendaryChest: ["传说宝箱", "chest", "#8d388c"],
-  item: ["道具", "item", "#397e99"],
-  portal: ["传送门", "portal", "#7259a8"],
-  rest: ["休息", "rest", "#ac7837"],
-  duel: ["决斗", "duel", "#a54755"],
-  trap: ["陷阱 · 永久升级 −1", "skull", "#9b381e"],
+  start: ["起点", "flag", "#379566", "Start"],
+  finish: ["终点", "crown", "#a74832", "Finish"],
+  normal: ["普通怪物", "skull", "#64774a", "Normal Monster"],
+  elite: ["精英怪物", "skull", "#895c9b", "Elite Monster"],
+  boss: ["七宗罪头目", "crown", "#ad4c44", "Seven Sins Boss"],
+  chest: ["普通宝箱", "chest", "#997122", "Common Treasure"],
+  legendaryChest: ["传说宝箱", "chest", "#8d388c", "Legendary Treasure"],
+  item: ["道具", "item", "#397e99", "Item"],
+  portal: ["传送门", "portal", "#7259a8", "Portal"],
+  rest: ["休息", "rest", "#ac7837", "Rest"],
+  duel: ["决斗", "duel", "#a54755", "Battle"],
+  trap: ["陷阱 · 永久升级 −1", "skull", "#9b381e", "Trap · Permanent stat −1"],
 };
+export function regionLabel(id) {
+  const region = regions.find(([key]) => key === id);
+  return region ? t(region[1], region[4]) : "";
+}
+export function tileLabel(id) {
+  const tile = tiles[id];
+  return tile ? t(tile[0], tile[3]) : "";
+}
 export const hearts = (hp, max = 10) =>
-  '<span class="hearts" aria-label="生命 ' +
+  '<span class="hearts" aria-label="' +
+  t("生命", "HP") +
+  " " +
   esc(hp) +
   " / " +
   esc(max) +
@@ -149,31 +165,56 @@ export const button = (cmd, label, ic = "", classes = "soft", extra = "") =>
   label +
   "</button>";
 function knightShowcard() {
+  const knight = cardFor("knight");
   return (
-    '<button type="button" class="showcard" data-detail="knight" aria-label="查看初始骑士"><div class="card-inner"><div class="card-art">' +
+    '<button type="button" class="showcard" data-detail="knight" aria-label="' +
+    t("查看初始骑士", "Inspect the starting knight") +
+    '"><div class="card-inner"><div class="card-art">' +
     art("knight") +
     '<span class="corner">' +
     icon("sword") +
-    '</span><span class="corner defense">1</span></div><div class="card-info"><small>角色卡 · 骑士</small><h3>初始骑士</h3><div class="card-meta">' +
+    '</span><span class="corner defense">1</span></div><div class="card-info"><small>' +
+    t("角色卡 · 骑士", "Character · Knight") +
+    "</small><h3>" +
+    esc(knight.name) +
+    '</h3><div class="card-meta">' +
     hearts(10) +
-    "<small>HERO / 01</small></div></div></div></button>"
+    "<small>" +
+    t("英雄 / 01", "HERO / 01") +
+    "</small></div></div></div></button>"
   );
 }
 export function menu(profile, resume) {
   return (
-    '<section class="menu"><div class="hero-title"><h1><span class="pretitle">重生之</span><span class="title-main">我靠回城变强</span></h1><div class="subtitle"><em></em>区域网卡牌桌游 · 1–5 人<em></em></div></div><div class="camp">' +
+    '<section class="menu"><div class="hero-title"><h1>' +
+    t('<span class="pretitle">重生之</span>', "") +
+    '<span class="title-main">' +
+    t("我靠回城变强", "Reborn, Reroll, Regrow") +
+    '</span></h1><div class="subtitle"><em></em>' +
+    t("区域网卡牌桌游 · 1–5 人", "LAN card game · 1–5 players") +
+    '<em></em></div></div><div class="camp">' +
     '<section class="setup paper"><div class="setup-title"><h2>' +
     icon("knight") +
-    '冒险者营地</h2><span class="lan-dot">LAN</span></div><label class="field-label" for="pname">骑士名字</label><div class="name-field"><input id="pname" maxlength="16" autocomplete="off" value="' +
+    t("冒险者营地", "Adventurers' Camp") +
+    '</h2><span class="lan-dot">LAN</span></div><label class="field-label" for="pname">' +
+    t("骑士名字", "Knight name") +
+    '</label><div class="name-field"><input id="pname" maxlength="16" autocomplete="off" value="' +
     esc(profile.name) +
-    '" placeholder="输入你的名字">' +
+    '" placeholder="' +
+    t("输入你的名字", "Enter your name") +
+    '">' +
     icon("pen") +
-    '</div><div class="colors-row"><span class="field-label">角色颜色</span><div class="swatches">' +
+    '</div><div class="colors-row"><span class="field-label">' +
+    t("角色颜色", "Knight color") +
+    '</span><div class="swatches">' +
     palette
       .map(
         (c, i) =>
           '<button aria-label="' +
-          ["青绿", "蓝", "珊瑚红", "紫", "金", "草绿"][i] +
+          t(
+            ["青绿", "蓝", "珊瑚红", "紫", "金", "草绿"][i],
+            ["Teal", "Blue", "Coral", "Purple", "Gold", "Green"][i],
+          ) +
           '" aria-pressed="' +
           (profile.color === c) +
           '" class="swatch ' +
@@ -186,14 +227,22 @@ export function menu(profile, resume) {
       )
       .join("") +
     "</div></div>" +
-    button("create", "创建房间", "plus", "cta primary") +
-    button("join", "加入房间", "door", "cta join") +
-    button("solo", resume ? "继续单人冒险" : "单人试炼", "", "sub-action") +
+    button("create", t("创建房间", "Create Room"), "plus", "cta primary") +
+    button("join", t("加入房间", "Join Room"), "door", "cta join") +
+    button(
+      "solo",
+      resume
+        ? t("继续单人冒险", "Resume Solo Adventure")
+        : t("单人试炼", "Solo Adventure"),
+      "",
+      "sub-action",
+    ) +
     "</section>" +
     knightShowcard() +
     '</div><footer class="trail"><div class="trail-label">' +
     icon("map") +
-    "冒险路线</div>" +
+    t("冒险路线", "Adventure Route") +
+    "</div>" +
     regions
       .map(
         (r, i) =>
@@ -203,7 +252,7 @@ export function menu(profile, resume) {
           '">' +
           icon(r[2]) +
           "</i><div><strong>" +
-          r[1] +
+          regionLabel(r[0]) +
           "</strong><small>" +
           String(i * 25 + 1).padStart(2, "0") +
           " — " +
@@ -217,10 +266,18 @@ export function menu(profile, resume) {
 export function chat(room, showHeading = true) {
   return (
     '<section class="chat">' +
-    (showHeading ? "<h3>" + icon("chat") + "房间聊天</h3>" : "") +
+    (showHeading
+      ? "<h3>" + icon("chat") + t("房间聊天", "Room Chat") + "</h3>"
+      : "") +
     '<div class="chat-msg" aria-live="polite">' +
     chatMessages(room.chat) +
-    '</div><form id="chat"><input maxlength="240" aria-label="聊天内容" placeholder="说点什么…" autocomplete="off"><button class="soft" aria-label="发送">' +
+    '</div><form id="chat"><input maxlength="240" aria-label="' +
+    t("聊天内容", "Chat message") +
+    '" placeholder="' +
+    t("说点什么…", "Write a message…") +
+    '" autocomplete="off"><button class="soft" aria-label="' +
+    t("发送", "Send") +
+    '">' +
     icon("send") +
     "</button></form></section>"
   );
@@ -228,18 +285,30 @@ export function chat(room, showHeading = true) {
 export function chatMessages(messages) {
   return messages.length
     ? messages
-        .map((m) => "<p><b>" + esc(m.name) + "</b>　" + esc(m.text) + "</p>")
+        .map(
+          (m) =>
+            "<p><b>" +
+            esc(m.name) +
+            "</b>" +
+            t("　", " ") +
+            esc(m.text) +
+            "</p>",
+        )
         .join("")
-    : '<small class="muted">消息仅房内可见</small>';
+    : '<small class="muted">' +
+        t("消息仅房内可见", "Messages stay in this room.") +
+        "</small>";
 }
 export function lobby(r) {
   const host = r.hostId === r.you;
   return (
     '<section class="lobby paper"><div class="panel-heading"><h2>' +
     icon("users") +
-    "冒险准备室</h2>" +
-    button("leave", "离开房间", "door") +
-    '</div><div class="lobby-content"><div><b>骑士席位　' +
+    t("冒险准备室", "Adventure Lobby") +
+    "</h2>" +
+    button("leave", t("离开房间", "Leave Room"), "door") +
+    '</div><div class="lobby-content"><div><b>' +
+    t("骑士席位　", "Knight slots ") +
     r.players.length +
     ' / 5</b><div class="seats">' +
     r.players
@@ -254,12 +323,14 @@ export function lobby(r) {
           "<b>" +
           esc(p.name) +
           "</b><small>" +
-          (p.id === r.hostId ? "房主" : "骑士") +
-          (p.online ? "" : " · 离线") +
+          (p.id === r.hostId ? t("房主", "Host") : t("骑士", "Knight")) +
+          (p.online ? "" : t(" · 离线", " · Offline")) +
           "</small></div>",
       )
       .join("") +
-    '</div><label class="field-label" for="address">邀请地址 · LAN / VPN</label><div class="share"><select id="address" ' +
+    '</div><label class="field-label" for="address">' +
+    t("邀请地址 · LAN / VPN", "Invite address · LAN / VPN") +
+    '</label><div class="share"><select id="address" ' +
     (host ? "" : "disabled") +
     ">" +
     r.addresses.map(
@@ -269,22 +340,31 @@ export function lobby(r) {
         '" ' +
         (a.address === r.address ? "selected" : "") +
         ">" +
-        esc(a.name + " · " + new URL(a.url).host) +
+        esc(
+          (a.name === "本机" ? t("本机", "This computer") : a.name) +
+            " · " +
+            new URL(a.url).host,
+        ) +
         "</option>",
     ) +
     "</select>" +
-    button("copy", "复制", "copy") +
+    button("copy", t("复制", "Copy"), "copy") +
     "</div>" +
     (host
-      ? button("start", "开始游戏", "dice", "cta primary")
-      : "<p>等待房主开始游戏。</p>") +
-    (host ? button("destroy", "解散房间", "", "sub-action") : "") +
+      ? button("start", t("开始游戏", "Start Game"), "dice", "cta primary")
+      : "<p>" +
+        t("等待房主开始游戏。", "Waiting for the host to start the game.") +
+        "</p>") +
+    (host
+      ? button("destroy", t("解散房间", "Close Room"), "", "sub-action")
+      : "") +
     '</div><div class="lobby-chat">' +
     chat(r) +
     "</div></div></section>"
   );
 }
 function slot(id, replacement, locked) {
+  const name = esc(cardFor(id)?.name);
   return id
     ? '<button type="button" class="slot' +
         (locked ? " gear-locked" : "") +
@@ -292,12 +372,12 @@ function slot(id, replacement, locked) {
           ? ' is-replaceable" data-card-choice="' + esc(replacement.id)
           : '" data-detail="' + esc(id)) +
         '" title="' +
-        esc(cards[id]?.name) +
+        name +
         '"' +
         (replacement
-          ? ' aria-label="可替换 ' + esc(cards[id]?.name) + '"'
+          ? ' aria-label="' + t("可替换 ", "Replace ") + name + '"'
           : locked
-            ? ' aria-label="已封锁 ' + esc(cards[id]?.name) + '"'
+            ? ' aria-label="' + t("已封锁 ", "Locked: ") + name + '"'
             : "") +
         ' data-gear-slot="' +
         esc(id) +
@@ -316,7 +396,9 @@ function hud(p, me, b, active, replacements) {
     (entry) => entry.id === "gearSeal",
   );
   const gear =
-    '<div class="gearline" aria-label="装备">' +
+    '<div class="gearline" aria-label="' +
+    t("装备", "Equipment") +
+    '">' +
     Array.from({ length: Math.max(3, p.gear.length) }, (_, i) =>
       slot(
         p.gear[i],
@@ -351,13 +433,15 @@ function hud(p, me, b, active, replacements) {
     '<div class="hud-identity"><b>' +
     esc(p.name) +
     "</b>" +
-    (p.online ? "" : '<small class="seat-offline">离线</small>') +
+    (p.online
+      ? ""
+      : '<small class="seat-offline">' + t("离线", "Offline") + "</small>") +
     hearts(p.hp) +
     '</div></div><div class="hud-stats">' +
-    stat("sword", stats.atk, "攻击") +
-    stat("shield", stats.def, "防御") +
-    stat("step", stats.act, "行动") +
-    (me ? "" : stat("item", p.itemCount, "道具")) +
+    stat("sword", stats.atk, t("攻击", "Attack")) +
+    stat("shield", stats.def, t("防御", "Defense")) +
+    stat("step", stats.act, t("行动", "Action")) +
+    (me ? "" : stat("item", p.itemCount, t("道具", "Items"))) +
     "</div>" +
     gear +
     "</section>"
@@ -369,7 +453,9 @@ function knight(p, cls) {
   return (
     '<img class="' +
     cls +
-    '" src="./assets/cards/knight.jpg" alt="骑士" style="--hue:' +
+    '" src="./assets/cards/knight.jpg" alt="' +
+    t("骑士", "Knight") +
+    '" style="--hue:' +
     angle +
     'deg">'
   );
@@ -415,9 +501,9 @@ export function board(g) {
     (preview ? " data-movement-preview" : "") +
     ">" +
     g.board
-      .map((t, i) => {
-        const region = regions.find((r) => r[0] === t.biome) || regions[0];
-        const kind = tiles[t.type];
+      .map((tile, i) => {
+        const region = regions.find((r) => r[0] === tile.biome) || regions[0];
+        const kind = tiles[tile.type];
         const residents = g.players.filter((p) => p.pos === i + 1);
         const reverse = Math.floor(i / 10) % 2;
         const pos = i + 1;
@@ -434,18 +520,18 @@ export function board(g) {
         const label =
           pos +
           " · " +
-          region[1] +
+          regionLabel(region[0]) +
           " · " +
-          kind[0] +
-          (t.banana ? " · 有香蕉皮" : "") +
-          (t.boss ? " · " + cards[t.boss].name : "") +
+          tileLabel(tile.type) +
+          (tile.banana ? t(" · 有香蕉皮", " · Banana peel") : "") +
+          (tile.boss ? " · " + cardFor(tile.boss)?.name : "") +
           ({
-            from: " · 预计起点",
-            path: " · 预计经过",
-            destination: " · 预计停止位置",
-            final: " · 预计结算落点",
+            from: t(" · 预计起点", " · Starting space"),
+            path: t(" · 预计经过", " · On the preview route"),
+            destination: t(" · 预计停止位置", " · Expected stop"),
+            final: t(" · 预计结算落点", " · Expected landing space"),
           }[previewState] || "");
-        const pic = tilePictures[t.type] || t.biome;
+        const pic = tilePictures[tile.type] || tile.biome;
         const style =
           "--zone:" +
           region[3] +
@@ -458,8 +544,8 @@ export function board(g) {
         return (
           '<button class="tile site' +
           (residents.length ? " occupied" : "") +
-          (t.type === "legendaryChest" ? " legendary-chest" : "") +
-          (t.type === "trap" ? " trap-space" : "") +
+          (tile.type === "legendaryChest" ? " legendary-chest" : "") +
+          (tile.type === "trap" ? " trap-space" : "") +
           '" data-tile="' +
           pos +
           '"' +
@@ -475,14 +561,16 @@ export function board(g) {
           '</small><img class="terrain-art" alt="" src="./assets/tiles/' +
           pic +
           '.jpg"><i class="type-dot"></i>' +
-          (t.type === "legendaryChest"
+          (tile.type === "legendaryChest"
             ? '<span class="terrain-dot" aria-hidden="true">✦</span>'
             : "") +
-          (t.type === "trap"
+          (tile.type === "trap"
             ? '<span class="trap-marker">' + icon("skull") + " −1</span>"
             : "") +
-          (t.banana
-            ? '<img class="banana-marker" src="./assets/cards/i10.jpg" alt="香蕉皮">'
+          (tile.banana
+            ? '<img class="banana-marker" src="./assets/cards/i10.jpg" alt="' +
+              t("香蕉皮", "Banana peel") +
+              '">'
             : "") +
           pawns(residents) +
           "</button>"
@@ -493,8 +581,8 @@ export function board(g) {
   );
 }
 export function parityLabel(parity) {
-  if (parity === "even") return "（视为偶数）";
-  if (parity === "odd") return "（视为奇数）";
+  if (parity === "even") return t("（视为偶数）", " (counts as even)");
+  if (parity === "odd") return t("（视为奇数）", " (counts as odd)");
   return "";
 }
 
@@ -528,8 +616,9 @@ function rollLine(r, label, result = "") {
         label +
         "</b> " +
         (r.dice?.length
-          ? (r.dice.length > 6 ? r.dice.length + " 枚" : r.dice.join(" + ")) +
-            " → "
+          ? (r.dice.length > 6
+              ? r.dice.length + t(" 枚", " dice")
+              : r.dice.join(" + ")) + " → "
           : "") +
         "<strong>" +
         esc(r.total) +
@@ -541,14 +630,19 @@ function rollLine(r, label, result = "") {
 }
 const monsterFighter = "$monster";
 function monsterName(b) {
-  return b.slimes ? "分裂史莱姆" : cards[b.form || b.monster]?.name || "怪物";
+  return b.slimes
+    ? t("分裂史莱姆", "Split Slimes")
+    : cardFor(b.form || b.monster)?.name || t("怪物", "Monster");
+}
+function laneLabel(index) {
+  return index ? t("右侧", "Right") : t("左侧", "Left");
 }
 
 function combatCard(id, p, b, active, role = "", enemy = null) {
   const monster = id === monsterFighter || !!enemy;
   const name = monster
-    ? cards[enemy?.form]?.name || monsterName(b)
-    : p?.name || "骑士";
+    ? cardFor(enemy?.form)?.name || monsterName(b)
+    : p?.name || t("骑士", "Knight");
   const stats = monster ? enemy || b : b.combatants?.[id] || p;
   return (
     '<article class="combat-card' +
@@ -567,14 +661,16 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
     (active || role
       ? '<div class="combat-role">' +
         (role ? "<small>" + role + "</small>" : "") +
-        (active ? '<small class="combat-turn">当前行动</small>' : "") +
+        (active
+          ? '<small class="combat-turn">' + t("当前行动", "Active") + "</small>"
+          : "") +
         "</div>"
       : "") +
     "</header>" +
     (monster && !enemy && b.slimes
       ? '<div class="slime-pair">' +
-        ["左侧", "右侧"]
-          .map((label, index) => {
+        [0, 1]
+          .map((index) => {
             const target = index === 2 - b.slimes;
             const defeated = index === 0 && b.slimes === 1;
             const hp = defeated ? 0 : target ? b.hp : b.maxHp;
@@ -589,12 +685,12 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
               art("n01", "battle-art") +
               hearts(hp, b.maxHp) +
               "<b>" +
-              label +
+              laneLabel(index) +
               (target
-                ? " · 当前目标"
+                ? t(" · 当前目标", " · Target")
                 : defeated
-                  ? " · 已击败"
-                  : " · 等待出战") +
+                  ? t(" · 已击败", " · Defeated")
+                  : t(" · 等待出战", " · Waiting")) +
               "</b></div>"
             );
           })
@@ -609,30 +705,34 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
         )) +
     '<div class="combat-stats"><span>' +
     icon("sword") +
-    " 攻击 " +
+    t(" 攻击 ", " Attack ") +
     esc(stats?.atk ?? "—") +
     "</span><span>" +
     icon("shield") +
-    " 防御 " +
+    t(" 防御 ", " Defense ") +
     esc(stats?.def ?? "—") +
     "</span></div>" +
     (monster &&
     !enemy &&
     b.rageBonus !== undefined &&
     (b.rageBonus || b.atk !== b.baseAtk)
-      ? '<small class="attack-breakdown">基础 ' +
+      ? '<small class="attack-breakdown">' +
+        t("基础 ", "Base ") +
         esc(b.baseAtk) +
-        (b.rageBonus ? " · 蓄力 +" + esc(b.rageBonus) : "") +
+        (b.rageBonus ? t(" · 蓄力 +", " · Rage +") + esc(b.rageBonus) : "") +
         "</small>"
       : "") +
     (monster && !enemy && b.shieldMax
       ? '<div class="boss-shield">' +
         icon("shield") +
-        ' 额外护盾 <meter min="0" max="' +
+        t(" 额外护盾 ", " Extra shield ") +
+        '<meter min="0" max="' +
         esc(b.shieldMax) +
         '" value="' +
         esc(b.shield) +
-        '" aria-label="剩余护盾"></meter><b>' +
+        '" aria-label="' +
+        t("剩余护盾", "Shield remaining") +
+        '"></meter><b>' +
         esc(b.shield) +
         " / " +
         esc(b.shieldMax) +
@@ -647,6 +747,15 @@ function combatRolls(b, id) {
     roll?.id === monsterFighter && lane != null
       ? b.enemies?.[lane]?.id || roll.id
       : roll?.id;
+  const result =
+    b.strikeResultKind ??
+    { 成功攻击: "attack", 成功防御: "defense" }[b.strikeResult];
+  const resultLabel =
+    result && b.strikeResultKind
+      ? b.strikeResult
+      : result === "attack"
+        ? t("成功攻击", "Attack succeeded")
+        : t("成功防御", "Defense succeeded");
   return (
     '<div class="battle-rolls" data-roll-for="' +
     esc(id) +
@@ -654,15 +763,15 @@ function combatRolls(b, id) {
     (rollOwner(b.attackRoll, b.attackingEnemy) === id
       ? rollLine(
           b.attackRoll,
-          "攻击判定",
-          b.strikeResult === "成功攻击" ? b.strikeResult : "",
+          t("攻击判定", "Attack check"),
+          result === "attack" ? resultLabel : "",
         )
       : "") +
     (rollOwner(b.defenseRoll, b.targetIndex) === id
       ? rollLine(
           b.defenseRoll,
-          "防御判定",
-          b.strikeResult === "成功防御" ? b.strikeResult : "",
+          t("防御判定", "Defense check"),
+          result === "defense" ? resultLabel : "",
         )
       : "") +
     "</div>"
@@ -692,11 +801,13 @@ function battleTargets(g) {
 
 function battleEffects(g, seats, options) {
   const b = g.battle,
-    c = cards[b.form || b.monster];
+    c = cardFor(b.form || b.monster);
   const abilities =
     b.effectEntries || (b.effects || []).map((label) => ({ label }));
   const body = b.monster
-    ? '<section class="monster-effects"><h4>怪物能力</h4>' +
+    ? '<section class="monster-effects"><h4>' +
+      t("怪物能力", "Monster Abilities") +
+      "</h4>" +
       (abilities.length
         ? abilities
             .map((ability) =>
@@ -708,7 +819,7 @@ function battleEffects(g, seats, options) {
               ),
             )
             .join("")
-        : '<small class="effect-empty">无</small>') +
+        : '<small class="effect-empty">' + t("无", "None") + "</small>") +
       "</section>"
     : "";
   const names = new Map(
@@ -722,9 +833,7 @@ function battleEffects(g, seats, options) {
   for (const [index, enemy] of (b.enemies || []).entries())
     names.set(
       enemy.id,
-      (index ? "右侧" : "左侧") +
-        " · " +
-        (cards[enemy.form]?.name || monsterName(b)),
+      laneLabel(index) + " · " + (cardFor(enemy.form)?.name || monsterName(b)),
     );
   const sections = [];
   for (const id of names.keys()) {
@@ -740,7 +849,8 @@ function battleEffects(g, seats, options) {
     const groups = ["buff", "debuff"]
       .map((type) => {
         const entries = statuses.filter((status) => status.type === type);
-        const heading = type === "buff" ? "增益" : "减益";
+        const heading =
+          type === "buff" ? t("增益", "Buffs") : t("减益", "Debuffs");
         const groupChoice = statusChoices.find(
           (a) => a.effectType === type && !a.effectKey,
         );
@@ -753,7 +863,9 @@ function battleEffects(g, seats, options) {
           (!entries.length
             ? "<small>" +
               heading +
-              '</small><span class="effect-empty">无</span>'
+              '</small><span class="effect-empty">' +
+              t("无", "None") +
+              "</span>"
             : groupChoice
               ? effectTarget(
                   groupChoice,
@@ -795,7 +907,11 @@ function battleEffects(g, seats, options) {
     );
   }
   return (
-    '<aside class="passives" aria-label="特殊效果"><h3>特殊效果</h3>' +
+    '<aside class="passives" aria-label="' +
+    t("特殊效果", "Special Effects") +
+    '"><h3>' +
+    t("特殊效果", "Special Effects") +
+    "</h3>" +
     body +
     sections.join("") +
     (c?.quote ? '<p class="quote">' + textLines(c.quote) + "</p>" : "") +
@@ -805,15 +921,15 @@ function battleEffects(g, seats, options) {
 
 export function battle(g) {
   const b = g.battle,
-    c = cards[b.form || b.monster],
+    c = cardFor(b.form || b.monster),
     first = b.first ?? b.actors[0],
     second = b.second ?? (b.monster ? monsterFighter : b.actors[1]),
     current = [first, second].includes(g.actor) ? g.actor : b.actorId;
   const seats = b.monster
     ? [[first], [second]]
     : [
-        [second, "挑战者"],
-        [first, "擂主"],
+        [second, t("挑战者", "Challenger")],
+        [first, t("擂主", "Defending Champion")],
       ];
   const watchEnemy =
     b.attackingEnemy != null &&
@@ -829,7 +945,7 @@ export function battle(g) {
         '<div class="enemy-line">' +
         b.enemies
           .map((enemy, index) => {
-            const lane = index ? "右侧" : "左侧";
+            const lane = laneLabel(index);
             const attacking = b.attackingEnemy === index;
             const awaitingDefense = b.enemyAttackQueue?.includes(index);
             const active =
@@ -841,13 +957,13 @@ export function battle(g) {
             const label =
               lane +
               (enemy.hp <= 0
-                ? " · 已击败"
+                ? t(" · 已击败", " · Defeated")
                 : attacking
-                  ? " · 正在攻击"
+                  ? t(" · 正在攻击", " · Attacking")
                   : awaitingDefense
-                    ? " · 待防御"
+                    ? t(" · 待防御", " · Pending attack")
                     : targeted
-                      ? " · 当前目标"
+                      ? t(" · 当前目标", " · Target")
                       : "");
             return (
               '<div class="combat-seat" data-enemy-lane="' +
@@ -881,18 +997,21 @@ export function battle(g) {
   };
   return (
     '<section class="battle"><h2 class="kicker">' +
-    esc(b.monster ? cards[b.monster]?.kind || c?.kind : "骑士决斗") +
-    " · 第 " +
-    esc(b.round) +
-    " 轮" +
+    esc(
+      b.monster
+        ? cardFor(b.monster)?.kind || c?.kind
+        : t("骑士决斗", "Knight Duel"),
+    ) +
+    " · " +
+    t("第 " + esc(b.round) + " 轮", "Round " + esc(b.round)) +
     (watchEnemy
-      ? " · 防御第 " +
+      ? t(" · 防御第 ", " · Defense ") +
         esc(step) +
         " / " +
         esc(b.enemyAttackCount) +
-        " 次（" +
-        (b.attackingEnemy === 0 ? "左侧" : "右侧") +
-        "）"
+        t(" 次（", " (") +
+        laneLabel(b.attackingEnemy) +
+        t("）", ")")
       : "") +
     '</h2><div class="battle-layout"><div class="battle-field"><div class="combat-line' +
     (b.enemies?.length ? " combat-paired" : "") +
@@ -910,7 +1029,7 @@ export function actionItem(action) {
 }
 
 function detailsText(detail) {
-  return Array.isArray(detail) ? detail.join("、") : detail;
+  return Array.isArray(detail) ? detail.join(t("、", ", ")) : detail;
 }
 
 const commandIcons = {
@@ -961,7 +1080,7 @@ function renderAction(a) {
 }
 
 function cardSummary(id) {
-  const card = cards[id];
+  const card = cardFor(id);
   return (
     art(id) +
     '<strong class="card-name">' +
@@ -976,7 +1095,9 @@ function handCards(me, items, menu, selected, replacements) {
   return (
     '<div class="item-hand' +
     (me.items.length > 8 ? " many-cards" : "") +
-    '" aria-label="道具手牌"' +
+    '" aria-label="' +
+    t("道具手牌", "Item hand") +
+    '"' +
     (me.items.length ? "" : " hidden") +
     ">" +
     me.items
@@ -993,9 +1114,14 @@ function handCards(me, items, menu, selected, replacements) {
         const center = (me.items.length - 1) / 2;
         const offset = center ? (index - center) / center : 0;
         const maxTilt = Math.min(17, 6 + me.items.length * 2);
-        const name = esc(cards[card]?.name);
+        const name = esc(cardFor(card)?.name);
         const label =
-          name + (replacement ? " · 可替换" : usable ? "" : " · 当前只可查看");
+          name +
+          (replacement
+            ? t(" · 可替换", " · Can be replaced")
+            : usable
+              ? ""
+              : t(" · 当前只可查看", " · View only"));
         return (
           '<button type="button" class="hand-card ' +
           (usable ? "is-usable" : "is-unavailable") +
@@ -1039,7 +1165,7 @@ function choiceControls(g, actions, menu, selected) {
     '">' +
     (card
       ? '<div class="choice-header"><b>' +
-        esc(cards[card]?.name) +
+        esc(cardFor(card)?.name) +
         "</b>" +
         (heading ? "<span>" + textLines(heading) + "</span>" : "") +
         (details
@@ -1047,26 +1173,38 @@ function choiceControls(g, actions, menu, selected) {
           : "") +
         button(
           "inspectHand",
-          "道具说明",
+          t("道具说明", "Item Details"),
           "book",
           "dock-small",
           'data-card="' + esc(card) + '"',
         ) +
         "</div>"
       : surrender
-        ? '<div class="choice-header"><b>放弃战斗将按死亡结算，返回起点。</b></div>'
+        ? '<div class="choice-header"><b>' +
+          t(
+            "放弃战斗将按死亡结算，返回起点。",
+            "Surrendering counts as a defeat. You will return to Start.",
+          ) +
+          "</b></div>"
         : "") +
     '<div class="action-row">' +
     actions.map(renderAction).join("") +
     (selected
-      ? button("cancelHand", "取消", "close", "choice-action choice-cancel")
+      ? button(
+          "cancelHand",
+          t("取消", "Cancel"),
+          "close",
+          "choice-action choice-cancel",
+        )
       : "") +
     "</div></div>"
   );
 }
 
 function rewardPanel(offers, pending) {
-  const heading = pending ? "选择要替换的卡牌" : "选择一张奖励牌";
+  const heading = pending
+    ? t("选择要替换的卡牌", "Choose a Card to Replace")
+    : t("选择一张奖励牌", "Choose a Reward Card");
   const showCard = (action) =>
     '<button type="button" class="reward-card" data-card-choice="' +
     esc(action.id) +
@@ -1094,7 +1232,9 @@ function equipmentTargetPanel(menu, choices) {
   return (
     '<section class="reward-panel equipment-targets" aria-labelledby="equipment-heading">' +
     '<h2 id="equipment-heading">' +
-    (gear ? "确认封锁装备" : "选择要封锁的装备") +
+    (gear
+      ? t("确认封锁装备", "Confirm Equipment Lock")
+      : t("选择要封锁的装备", "Choose Equipment to Lock")) +
     '</h2><div class="reward-cards">' +
     (gear
       ? '<article class="reward-card pending-card">' +
@@ -1115,19 +1255,20 @@ function equipmentTargetPanel(menu, choices) {
 }
 
 const milestoneLabels = {
-  items: "获得道具",
-  normalGear: "获得普通装备",
-  legendaryGear: "获得传说装备",
-  normalKills: "击败普通怪物",
-  eliteKills: "击败精英怪物",
-  bossKills: "击败头目",
+  items: ["获得道具", "Items claimed"],
+  normalGear: ["获得普通装备", "Common equipment"],
+  legendaryGear: ["获得传说装备", "Legendary equipment"],
+  normalKills: ["击败普通怪物", "Normal kills"],
+  eliteKills: ["击败精英怪物", "Elite kills"],
+  bossKills: ["击败头目", "Boss kills"],
 };
 
 function milestones(players) {
   return (
     '<details id="player-milestones" class="field-panel"><summary>' +
     icon("crown") +
-    '里程碑</summary><div class="field-panel-body milestones-body">' +
+    t("里程碑", "Milestones") +
+    '</summary><div class="field-panel-body milestones-body">' +
     players
       .map(
         (p) =>
@@ -1142,7 +1283,7 @@ function milestones(players) {
             .map(
               ([key, label]) =>
                 "<div><dt>" +
-                label +
+                t(...label) +
                 "</dt><dd>" +
                 esc(p.milestones?.[key] ?? 0) +
                 "</dd></div>",
@@ -1156,14 +1297,20 @@ function milestones(players) {
 }
 
 function monsterLevels(levels) {
+  const englishTiers = {
+    normal: "Normal Monsters",
+    elite: "Elite Monsters",
+    boss: "Bosses",
+  };
   const rows = Object.entries(monsterTierLabels).map(([tier, label]) => {
     const level = esc(levels?.[tier] ?? 0);
-    return `<div data-monster-tier="${tier}"><dt>${label}</dt><dd>${level} 级 <small>攻防判定 +${level}</small></dd></div>`;
+    return `<div data-monster-tier="${tier}"><dt>${t(label, englishTiers[tier])}</dt><dd>${t(level + " 级", "Level " + level)} <small>${t("攻防判定", "Attack and defense checks")} +${level}</small></dd></div>`;
   });
   return (
     '<details id="monster-levels" class="field-panel"><summary>' +
     icon("skull") +
-    '怪物等级</summary><dl class="field-panel-body monster-level-list">' +
+    t("怪物等级", "Monster Levels") +
+    '</summary><dl class="field-panel-body monster-level-list">' +
     rows.join("") +
     "</dl></details>"
   );
@@ -1172,13 +1319,14 @@ function monsterLevels(levels) {
 export function offlineVotePrompt(g, actionable = true) {
   if (!g?.offlineVote || g.winner) return "";
   const { playerId, confirmed, required } = g.offlineVote;
-  const name = g.players.find((p) => p.id === playerId)?.name || "骑士";
+  const name =
+    g.players.find((p) => p.id === playerId)?.name || t("骑士", "Knight");
   const vote =
     actionable && g.actions?.find((action) => action.id === "skipOffline");
   return (
     '<span class="offline-vote-progress" role="status">' +
     esc(name) +
-    " 已离线 · 跳过回合投票 " +
+    t(" 已离线 · 跳过回合投票 ", " is offline · Skip-turn vote ") +
     esc(confirmed) +
     " / " +
     esc(required) +
@@ -1229,30 +1377,36 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
       .join("");
   const currentName =
     current?.name ||
-    (g.actor === monsterFighter && g.battle ? monsterName(g.battle) : "骑士");
+    (g.actor === monsterFighter && g.battle
+      ? monsterName(g.battle)
+      : t("骑士", "Knight"));
   const prompt = win
-    ? win.name + " 胜利！"
+    ? win.name + t(" 胜利！", " wins!")
     : combatResolving
-      ? currentName + " · 战斗结算中…"
-      : g.prompt || currentName + " · 选择行动";
+      ? currentName + t(" · 战斗结算中…", " · Resolving combat…")
+      : g.prompt || currentName + t(" · 选择行动", " · Choose an action");
+  const round = "<strong>" + esc(g.round ?? 1) + "</strong>";
+  const otherKnights = t("其他骑士", "Other knights");
   return (
     '<section class="game"><div class="game-top"><div class="round-and-time"><span class="round-indicator">' +
     icon("flag") +
-    " 第 <strong>" +
-    esc(g.round ?? 1) +
-    "</strong> 轮" +
-    '</span><time class="elapsed-timer" title="对局用时" datetime="PT' +
+    t(" 第 " + round + " 轮", " Round " + round) +
+    '</span><time class="elapsed-timer" title="' +
+    t("对局用时", "Elapsed time") +
+    '" datetime="PT' +
     Math.max(0, Math.floor((g.elapsedMs || 0) / 1000)) +
     'S">' +
     formatElapsed(g.elapsedMs) +
     '</time></div><p class="game-prompt" aria-live="polite">' +
     esc(prompt) +
     '</p><div class="game-nav">' +
-    button("roomOptions", "房间", "users", "dock-small") +
-    button("legend", "地图图例", "map", "dock-small") +
+    button("roomOptions", t("房间", "Room"), "users", "dock-small") +
+    button("legend", t("地图图例", "Map Legend"), "map", "dock-small") +
     '</div><div class="offline-vote-region">' +
     offlineVotePrompt(g, !combatResolving) +
-    '</div></div><div class="arena"><aside class="seat-rail seat-left" aria-label="其他骑士">' +
+    '</div></div><div class="arena"><aside class="seat-rail seat-left" aria-label="' +
+    otherKnights +
+    '">' +
     side(false) +
     '</aside><div class="stage">' +
     (win
@@ -1260,15 +1414,20 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
         art("knight") +
         "<h2>" +
         esc(win.name) +
-        " 胜利！</h2><p>已击败原初之王</p>" +
+        t(" 胜利！", " wins!") +
+        "</h2><p>" +
+        t("已击败原初之王", "Defeated the Primordial King") +
+        "</p>" +
         g.players
           .filter((p) => p.id !== g.winner)
-          .map((p) => "<p>" + esc(p.name) + " · 失败</p>")
+          .map(
+            (p) => "<p>" + esc(p.name) + t(" · 失败", " · Defeated") + "</p>",
+          )
           .join("") +
         (r.you === r.hostId
           ? '<div class="toolbar">' +
-            button("restart", "重新开始", "dice") +
-            button("destroy", "解散房间", "close") +
+            button("restart", t("重新开始", "Restart Game"), "dice") +
+            button("destroy", t("解散房间", "Close Room"), "close") +
             "</div>"
           : "") +
         "</div>"
@@ -1284,12 +1443,15 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
             "</div>" +
             rewards
           : board(g)) +
-    '</div><aside class="seat-rail seat-right" aria-label="其他骑士">' +
+    '</div><aside class="seat-rail seat-right" aria-label="' +
+    otherKnights +
+    '">' +
     side(true) +
     '</aside></div><footer class="game-dock">' +
     '<div class="field-tools"><details id="adventure-log" class="field-panel"><summary>' +
     icon("log") +
-    '冒险记录</summary><div class="field-panel-body logbox">' +
+    t("冒险记录", "Adventure Log") +
+    '</summary><div class="field-panel-body logbox">' +
     (g.log || [])
       .slice(-28)
       .reverse()
@@ -1300,7 +1462,8 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
       ? ""
       : '<details id="room-chat" class="field-panel"><summary>' +
         icon("chat") +
-        '房间聊天</summary><div class="field-panel-body">' +
+        t("房间聊天", "Room Chat") +
+        '</summary><div class="field-panel-body">' +
         chat(r, false) +
         "</div></details>") +
     '</div><div class="hand-dock">' +
@@ -1315,9 +1478,12 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
     (g.battle?.monster && !win
       ? '<button type="button" class="surrender-button"' +
         (surrender ? ' data-action="surrender"' : " disabled") +
-        ' aria-label="放弃战斗">' +
+        ' aria-label="' +
+        t("放弃战斗", "Surrender battle") +
+        '">' +
         icon("flag") +
-        "放弃</button>"
+        t("放弃", "Surrender") +
+        "</button>"
       : "") +
     "</div></footer></section>"
   );

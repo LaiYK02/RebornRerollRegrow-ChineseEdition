@@ -1,5 +1,7 @@
 import { cards } from "./cards.mjs";
 import { newGame, restoreGame, act, view } from "./game.mjs";
+import { cardFor, getLanguage, setLanguage, t } from "./assets/i18n.mjs";
+import { gameText, localizeGame } from "./assets/game-en.mjs";
 import {
   esc,
   icon,
@@ -9,8 +11,9 @@ import {
   formatElapsed,
   offlineVotePrompt,
   palette,
-  regions,
+  regionLabel,
   tiles,
+  tileLabel,
   hearts,
   button,
   menu,
@@ -23,7 +26,7 @@ import {
   diceLayout,
   pawns,
   parityLabel,
-} from "./assets/ui.mjs";
+} from "./assets/ui.mjs?v=20261202";
 
 const $ = (s) => document.querySelector(s);
 const app = $("#app"),
@@ -44,10 +47,23 @@ const store = {
   },
 };
 const hash = new URLSearchParams(location.hash.slice(1));
+const query = new URLSearchParams(location.search);
+const requestedLanguage = query.get("lang");
+setLanguage(
+  ["zh", "en"].includes(requestedLanguage)
+    ? requestedLanguage
+    : store.get("language"),
+);
+if (["zh", "en"].includes(requestedLanguage))
+  store.set("language", getLanguage());
+const knightNames = t(
+  ["晨风", "星野", "青岚", "松露", "流萤"],
+  ["Dawn", "Flint", "Moss", "Ash", "Robin"],
+);
 const profile = store.get("profile") || {
   name:
-    ["晨风", "星野", "青岚", "松露", "流萤"][Math.floor(Math.random() * 5)] +
-    "骑士" +
+    knightNames[Math.floor(Math.random() * knightNames.length)] +
+    t("骑士", " Knight ") +
     (10 + Math.floor(Math.random() * 90)),
   color: palette[0],
 };
@@ -79,8 +95,13 @@ let snapshot = "",
   previousFocus = null,
   atlasFilter = "",
   modalName = "",
-  rulesCache = "",
-  muted = store.get("muted") ?? false;
+  volume = store.get("volume") ?? (store.get("muted") ? 0 : 100);
+if (/^\d{1,3}$/.test(hash.get("volume"))) {
+  volume = Math.min(100, Number(hash.get("volume")));
+  store.set("volume", volume);
+}
+volume = Math.max(0, Math.min(100, Math.round(Number(volume)) || 0));
+const rulesCache = new Map();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const visualQueue = [];
 const announcementQueue = [];
@@ -97,6 +118,35 @@ function fragment(html) {
   t.innerHTML = html;
   return t.content;
 }
+function updatePageLanguage() {
+  document.documentElement.lang = t("zh-CN", "en");
+  document.title = t(
+    "重生之我靠回城变强 · Reborn, Reroll, Regrow",
+    "Reborn, Reroll, Regrow",
+  );
+  const brand = $(".brand");
+  brand.setAttribute(
+    "aria-label",
+    t("重生之我靠回城变强 主菜单", "Reborn, Reroll, Regrow home"),
+  );
+  $(".brand-name").textContent = t(
+    "重生之我靠回城变强",
+    "Reborn, Reroll, Regrow",
+  );
+  $(".brand small").hidden = getLanguage() === "en";
+  for (const [key, label, title = label] of [
+    ["atlas", t("卡牌图鉴", "Card Gallery")],
+    ["rules", t("游戏规则", "Rules")],
+    ["settings", t("设置", "Settings")],
+    ["fullscreen", t("切换全屏", "Toggle fullscreen"), t("全屏", "Fullscreen")],
+  ]) {
+    const control = $('[data-do="' + key + '"]');
+    control.setAttribute("aria-label", label);
+    control.title = title;
+    const visibleLabel = control.querySelector("span");
+    if (visibleLabel) visibleLabel.textContent = label;
+  }
+}
 function showMenu() {
   app.innerHTML = menu(profile, !!store.get("solo"));
   document.body.classList.remove("playing");
@@ -104,7 +154,12 @@ function showMenu() {
   if (token)
     $("#app .setup").insertAdjacentHTML(
       "beforeend",
-      button("reconnect", "返回上次的联机房间", "", "sub-action"),
+      button(
+        "reconnect",
+        t("返回上次的联机房间", "Rejoin last room"),
+        "",
+        "sub-action",
+      ),
     );
 }
 function profileSave() {
@@ -112,7 +167,7 @@ function profileSave() {
     const name = $("#pname").value.trim();
     if (!name) {
       $("#pname").focus();
-      throw Error("请先输入骑士名字。");
+      throw Error(t("请先输入骑士名字。", "Enter a knight name first."));
     }
     profile.name = name;
   }
@@ -123,31 +178,50 @@ function notice(msg) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => ($("#notice").textContent = ""), 4900);
 }
-let audio;
+let audio, masterGain;
 function tone(freq = 440) {
-  if (muted) return;
+  if (!volume) return;
   try {
     audio ??= new AudioContext();
+    if (!masterGain) {
+      masterGain = audio.createGain();
+      masterGain.gain.value = volume / 100;
+      masterGain.connect(audio.destination);
+    }
     if (audio.state === "suspended") audio.resume().catch(() => {});
     const osc = audio.createOscillator(),
       gain = audio.createGain();
     osc.type = "sine";
     osc.frequency.value = freq;
     osc.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(masterGain);
     gain.gain.setValueAtTime(0.045, audio.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.13);
     osc.start();
     osc.stop(audio.currentTime + 0.14);
   } catch {}
 }
-function soundIcon() {
-  document.querySelector('[data-do="sound"]').innerHTML = icon(
-    muted ? "mute" : "sound",
+function settings(focusLanguage = false) {
+  modal(
+    t("设置", "Settings"),
+    '<div class="locale-settings">' +
+      '<div class="settings-row"><label for="settings-language">' +
+      t("语言", "Language") +
+      '</label><select id="settings-language"><option value="zh"' +
+      (getLanguage() === "zh" ? " selected" : "") +
+      '>简体中文</option><option value="en"' +
+      (getLanguage() === "en" ? " selected" : "") +
+      '>English</option></select></div><div class="settings-row settings-volume"><label for="settings-volume">' +
+      t("音量", "Volume") +
+      '</label><input id="settings-volume" type="range" min="0" max="100" value="' +
+      volume +
+      '"><output for="settings-volume">' +
+      volume +
+      "%</output></div></div>",
+    false,
+    "settings",
   );
-  document
-    .querySelector('[data-do="sound"]')
-    .setAttribute("aria-pressed", String(!muted));
+  if (focusLanguage) $("#settings-language").focus({ preventScroll: true });
 }
 function modal(title, content, wide = false, key = "") {
   if (!overlay.firstChild) previousFocus = document.activeElement;
@@ -158,7 +232,7 @@ function modal(title, content, wide = false, key = "") {
     "",
     "close",
     cardLayout ? "card-close" : "mini",
-    'aria-label="关闭"',
+    'aria-label="' + t("关闭", "Close") + '"',
   );
   const heading = cardLayout
     ? dismiss
@@ -186,7 +260,14 @@ function close() {
 }
 function atlas(filter = "全部") {
   atlasFilter = filter;
-  const filters = ["全部", "角色", "怪物", "普通装备", "传说装备", "道具"];
+  const filters = {
+    全部: "All",
+    角色: "Characters",
+    怪物: "Monsters",
+    普通装备: "Common Equipment",
+    传说装备: "Legendary Equipment",
+    道具: "Items",
+  };
   const ids = ["knight", ...Object.keys(cards)].filter(
     (id) =>
       filter === "全部" ||
@@ -197,9 +278,9 @@ function atlas(filter = "全部") {
           : cards[id]?.kind === filter),
   );
   modal(
-    "卡牌图鉴",
+    t("卡牌图鉴", "Card Gallery"),
     '<div class="tabs">' +
-      filters
+      Object.keys(filters)
         .map(
           (x) =>
             '<button class="mini ' +
@@ -207,7 +288,7 @@ function atlas(filter = "全部") {
             '" data-filter="' +
             x +
             '">' +
-            x +
+            t(x, filters[x]) +
             "</button>",
         )
         .join("") +
@@ -220,7 +301,7 @@ function atlas(filter = "全部") {
             '">' +
             art(id) +
             "<span>" +
-            esc(cards[id]?.name || "初始骑士") +
+            esc(cardFor(id).name) +
             "</span></button>",
         )
         .join("") +
@@ -230,19 +311,7 @@ function atlas(filter = "全部") {
   );
 }
 function detail(id, back = false, confirm = null) {
-  const c =
-    cards[id] ||
-    (id === "knight"
-      ? {
-          id,
-          name: "初始骑士",
-          kind: "角色",
-          text: "初始攻击、防御与行动点数均为 1。拥有 3 个装备栏和 5 个道具栏。",
-          hp: 10,
-          atk: 1,
-          def: 1,
-        }
-      : null);
+  const c = cardFor(id);
   if (!c) return;
   modal(
     c.name,
@@ -256,10 +325,15 @@ function detail(id, back = false, confirm = null) {
       (c.hp
         ? "<p>" +
           hearts(c.hp, c.hp) +
-          "<br>攻击 " +
-          (id === "final" ? "对手防御 × 4" : c.atk) +
-          " · 防御 " +
-          (id === "final" ? "对手攻击 × 4" : c.def) +
+          "<br>" +
+          t("攻击 ", "Attack ") +
+          (id === "final"
+            ? t("对手防御 × 4", "opponent's Defense × 4")
+            : c.atk) +
+          t(" · 防御 ", " · Defense ") +
+          (id === "final"
+            ? t("对手攻击 × 4", "opponent's Attack × 4")
+            : c.def) +
           "</p>"
         : "") +
       '<div class="card-effects">' +
@@ -275,10 +349,12 @@ function detail(id, back = false, confirm = null) {
           '">' +
           esc(confirm.label) +
           "</button>" +
-          button("close", "取消", "", "soft") +
+          button("close", t("取消", "Cancel"), "", "soft") +
           "</div></div>"
         : "") +
-      (back ? button("backAtlas", "返回图鉴", "", "soft") : ""),
+      (back
+        ? button("backAtlas", t("返回图鉴", "Back to Gallery"), "", "soft")
+        : ""),
     false,
     "card",
   );
@@ -290,32 +366,49 @@ function confirmCardChoice(id) {
   const pending = actions.find((a) => a.id === "decline");
   const verb = id.split(":")[0];
   const labels = {
-    replace: "确认替换",
-    decline: "确认放弃",
-    discard: "确认弃置",
+    replace: t("确认替换", "Confirm replacement"),
+    decline: t("确认放弃", "Confirm decline"),
+    discard: t("确认弃置", "Confirm discard"),
   };
   const note =
     verb === "replace" && pending
-      ? "用「" + cards[pending.card].name + "」替换这张卡牌。"
+      ? t(
+          `用「${cardFor(pending.card).name}」替换这张卡牌。`,
+          `Replace this card with ${cardFor(pending.card).name}.`,
+        )
       : action.needsReplacement
-        ? "需先选择一张已有卡牌替换，才能领取。"
+        ? t(
+            "需先选择一张已有卡牌替换，才能领取。",
+            "Choose one of your existing cards to replace before claiming this one.",
+          )
         : "";
   detail(action.card, false, {
     id,
     label:
       labels[verb] ||
-      (action.needsReplacement ? "选择要替换的卡牌" : "确认领取"),
+      (action.needsReplacement
+        ? t("选择要替换的卡牌", "Choose a card to replace")
+        : t("确认领取", "Confirm claim")),
     note,
   });
 }
 async function rules() {
-  modal("游戏规则", '<div class="rules">正在读取规则…</div>', true, "rules");
-  if (!rulesCache) {
-    const res = await fetch("./assets/rules.txt");
-    if (!res.ok) throw Error("读取规则失败。");
-    rulesCache = await res.text();
+  const language = getLanguage();
+  modal(
+    t("游戏规则", "Rules"),
+    '<div class="rules">' + t("正在读取规则…", "Loading rules…") + "</div>",
+    true,
+    "rules",
+  );
+  if (!rulesCache.has(language)) {
+    const res = await fetch(
+      language === "en" ? "./assets/rules.en.txt" : "./assets/rules.txt",
+    );
+    if (!res.ok) throw Error(t("读取规则失败。", "Could not load the rules."));
+    rulesCache.set(language, await res.text());
   }
-  if (modalName === "rules") $(".rules").textContent = rulesCache;
+  if (modalName === "rules" && getLanguage() === language)
+    $(".rules").textContent = rulesCache.get(language);
 }
 function sparks(x = innerWidth / 2, y = innerHeight / 2, n = 22) {
   if (reduced) return;
@@ -350,6 +443,30 @@ function travel() {
   tone(740);
   setTimeout(() => el.classList.remove("go"), 1350);
 }
+const serverErrors = {
+  HOST: "Use the network address shared by the host.",
+  BAD_PATH: "The address is invalid.",
+  ORIGIN: "Open the room page to take this action.",
+  NOT_FOUND: "That resource was not found.",
+  METHOD: "This request method is unavailable.",
+  JSON_REQUIRED: "The server requires JSON for this request.",
+  TOO_LARGE: "The request is too long.",
+  BAD_JSON: "The request format is invalid.",
+  NAME_IN_USE: "That name is already in use. Choose another knight name.",
+  BAD_ADDRESS: "Choose one of the host computer's LAN or VPN addresses.",
+  LOCAL_HOST_ONLY:
+    "Open the game at 127.0.0.1 on the host computer to create a room.",
+  ROOM_EXISTS: "A room already exists. Rejoin that room.",
+  NO_ROOM: "The host has not opened a room or has closed it.",
+  IN_GAME: "The match has already started. Existing players can reconnect.",
+  ROOM_FULL: "The room is full.",
+  NO_SEAT: "Your seat could not be restored. Join the room again.",
+  HOST_ONLY: "Only the host can do this.",
+  LOBBY: "Start the match first.",
+  STALE: "The game state changed. Try again after it refreshes.",
+  BAD_ACTION: "That action is unavailable right now.",
+  SERVER_ERROR: "The room server could not process this request.",
+};
 async function api(route, body, seat = token) {
   const ctrl = new AbortController(),
     tm = setTimeout(() => ctrl.abort(), 5500);
@@ -365,10 +482,20 @@ async function api(route, body, seat = token) {
       cache: "no-store",
     });
     const data = await res.json();
-    if (!res.ok)
-      throw Object.assign(Error(data.error || "请求失败。"), {
-        code: data.code,
-      });
+    if (!res.ok) {
+      const english =
+        data.code === "INVALID_TEXT"
+          ? route === "chat"
+            ? "Messages must be 1–240 characters."
+            : "Knight names must be 1–16 characters."
+          : serverErrors[data.code];
+      throw Object.assign(
+        Error(t(data.error || "请求失败。", english || "The request failed.")),
+        {
+          code: data.code,
+        },
+      );
+    }
     return data;
   } finally {
     clearTimeout(tm);
@@ -388,15 +515,29 @@ async function detect() {
 }
 function destination(raw) {
   const s = raw.trim();
-  if (!s) throw Error("请输入房主的 IPv4 地址。");
+  if (!s)
+    throw Error(
+      t("请输入房主的 IPv4 地址。", "Enter the host's IPv4 address."),
+    );
   const m =
     /^(?:http:\/\/)?(localhost|(?:\d{1,3}\.){3}\d{1,3})(?::(\d{1,5}))?\/?$/i.exec(
       s,
     );
   if (!m || m[1].split(".").some((x) => Number(x) > 255))
-    throw Error("请输入有效的 IPv4 地址，例如 192.168.1.23:3633。");
+    throw Error(
+      t(
+        "请输入有效的 IPv4 地址，例如 192.168.1.23:3633。",
+        "Enter a valid IPv4 address, such as 192.168.1.23:3633.",
+      ),
+    );
   const port = Number(m[2] || 3633);
-  if (port < 1 || port > 65535) throw Error("端口须介于 1 和 65535 之间。");
+  if (port < 1 || port > 65535)
+    throw Error(
+      t(
+        "端口须介于 1 和 65535 之间。",
+        "The port must be between 1 and 65535.",
+      ),
+    );
   return new URL("http://" + m[1] + ":" + port).origin;
 }
 let bridgeCleanup;
@@ -405,26 +546,42 @@ function openBridge(origin, mode) {
   const u = new URL("/connect", origin);
   u.searchParams.set("mode", mode);
   u.searchParams.set("origin", location.origin);
-  u.hash = new URLSearchParams({ name: profile.name, color: profile.color });
+  u.searchParams.set("lang", getLanguage());
+  u.hash = new URLSearchParams({
+    name: profile.name,
+    color: profile.color,
+    volume: String(volume),
+  });
   const pop = window.open(u.href, "_blank");
   if (!pop) {
     modal(
-      "浏览器拦截了新窗口",
-      '<p>请点击下方链接打开房主的游戏菜单。</p><a class="cta" href="' +
+      t("浏览器拦截了新窗口", "The browser blocked the new window"),
+      t(
+        "<p>请点击下方链接打开房主的游戏菜单。</p>",
+        "<p>Use the link below to open the host's game menu.</p>",
+      ) +
+        '<a class="cta" href="' +
         esc(u.href) +
-        '" target="_blank" rel="noopener">打开房间地址</a>',
+        '" target="_blank" rel="noopener">' +
+        t("打开房间地址", "Open room address") +
+        "</a>",
     );
     return;
   }
   close();
-  notice("正在连接房间…");
+  notice(t("正在连接房间…", "Connecting to the room…"));
   const timer = setTimeout(() => {
     cleanup();
     try {
       pop.close();
     } catch {}
     showMenu();
-    notice("连接失败，请确认房主服务已启动，并检查 IP 和网络。");
+    notice(
+      t(
+        "连接失败，请确认房主服务已启动，并检查 IP 和网络。",
+        "Could not connect. Check that the host server is running, then verify the IP address and your network.",
+      ),
+    );
   }, 7500);
   function ack(e) {
     if (
@@ -434,7 +591,12 @@ function openBridge(origin, mode) {
     )
       return;
     cleanup();
-    notice("已连接，房间已在新窗口打开。");
+    notice(
+      t(
+        "已连接，房间已在新窗口打开。",
+        "Connected. The room opened in a new window.",
+      ),
+    );
   }
   function cleanup() {
     clearTimeout(timer);
@@ -446,23 +608,38 @@ function openBridge(origin, mode) {
 }
 function hostHelp() {
   const setup = info
-    ? "<p>要在自己的电脑开房，请启动房主包里的 <b>start-game.cmd</b>。服务已运行时，可直接连接本机。</p>"
-    : '<p>房主电脑需要运行房间服务。同伴用浏览器加入即可。</p><ol><li>下载并解压房主包。</li><li>安装 Node.js 22 或更高版本，启动 <b>start-game.cmd</b>。</li><li>在打开的本机菜单创建房间，复制 IP 给同伴。</li></ol><a class="cta" href="./assets/host-kit.zip" download>下载房主包</a>';
+    ? t(
+        "<p>要在自己的电脑开房，请启动房主包里的 <b>start-game.cmd</b>。服务已运行时，可直接连接本机。</p>",
+        "<p>Run <b>start-game.cmd</b> from the host kit to start a room on your computer. If the server is already running, connect to it below.</p>",
+      )
+    : t(
+        '<p>房主电脑需要运行房间服务。同伴用浏览器加入即可。</p><ol><li>下载并解压房主包。</li><li>安装 Node.js 22 或更高版本，启动 <b>start-game.cmd</b>。</li><li>在打开的本机菜单创建房间，复制 IP 给同伴。</li></ol><a class="cta" href="./assets/host-kit.zip" download>下载房主包</a>',
+        '<p>Run the room server on the host computer. Friends can join in their browser.</p><ol><li>Download and extract the host kit.</li><li>Install Node.js 22 or later and run <b>start-game.cmd</b>.</li><li>Create a room in the menu that opens and share its IP address with your friends.</li></ol><a class="cta" href="./assets/host-kit.zip" download>Download host kit</a>',
+      );
   modal(
-    "创建局域网房间",
-    setup + button("bridgeCreate", "连接本机房间服务", "door", "cta primary"),
+    t("创建局域网房间", "Create a LAN room"),
+    setup +
+      button(
+        "bridgeCreate",
+        t("连接本机房间服务", "Connect to local server"),
+        "door",
+        "cta primary",
+      ),
   );
 }
 function joinDialog() {
   const defaultIP =
     info && !info.canHost ? location.host : store.get("lastIP") || "";
   modal(
-    "加入房间",
-    '<form id="joinForm"><label class="field-label" for="joinIP">房主的 LAN / VPN 地址</label><input id="joinIP" required autocomplete="off" placeholder="192.168.1.23:3633" value="' +
+    t("加入房间", "Join Room"),
+    '<form id="joinForm"><label class="field-label" for="joinIP">' +
+      t("房主的 LAN / VPN 地址", "Host's LAN or VPN address") +
+      '</label><input id="joinIP" required autocomplete="off" placeholder="192.168.1.23:3633" value="' +
       esc(defaultIP) +
       '"><button class="cta primary">' +
       icon("door") +
-      "连接房间</button></form>",
+      t("连接房间", "Connect") +
+      "</button></form>",
   );
   $("#joinIP").focus();
 }
@@ -495,7 +672,12 @@ async function enter(mode) {
   } catch (e) {
     close();
     showMenu();
-    notice("连接失败，" + (e.code ? e.message : "请检查房主服务与网络。"));
+    notice(
+      t("连接失败，", "Could not connect. ") +
+        (e.code
+          ? e.message
+          : t("请检查房主服务与网络。", "Check the host server and network.")),
+    );
   } finally {
     busy = false;
   }
@@ -540,7 +722,7 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
     );
   app.innerHTML = displayGame
     ? game(
-        { ...room, game: displayGame },
+        { ...room, game: localizeGame(displayGame, getLanguage()) },
         !!soloState,
         combatResolving,
         handSelection,
@@ -654,7 +836,11 @@ function syncGameClock(g, receivedAt, sameGame) {
 function updateOfflineVote() {
   const target = $(".offline-vote-region");
   if (!target) return;
-  const html = offlineVotePrompt(room?.game, !controlsLocked());
+  const g = room?.game;
+  const html = offlineVotePrompt(
+    g?.offlineVote ? localizeGame(g, getLanguage()) : g,
+    !controlsLocked(),
+  );
   if (target.innerHTML !== html) target.innerHTML = html;
 }
 
@@ -673,16 +859,19 @@ function playAnnouncement() {
   const layer = document.createElement("div");
   layer.className = "game-announcement";
   layer.dataset.kind = kind;
+  layer.dataset.message = text;
   layer.setAttribute("aria-hidden", "true");
   layer.innerHTML =
     '<p class="announcement-banner">' +
     icon(kind === "rebirth" ? "fire" : "flag") +
     "</p>";
-  layer.firstElementChild.append(document.createTextNode(text));
+  layer.firstElementChild.append(
+    document.createTextNode(displayGameText(text)),
+  );
   const duration = 2800;
   layer.style.setProperty("--announcement-duration", duration + "ms");
   document.body.append(layer);
-  announcementLive.textContent = text;
+  announcementLive.textContent = displayGameText(text);
   announcementTimer = setTimeout(() => {
     layer.remove();
     announcementLive.textContent = "";
@@ -712,6 +901,10 @@ function sameDiceResult(previous, next) {
     previous.review?.result === next.review?.result &&
     previous.values.every((value, index) => value === next.values[index])
   );
+}
+
+function displayGameText(value, players = room?.game?.players ?? [], monster) {
+  return getLanguage() === "en" ? gameText(value, players, monster) : value;
 }
 
 function nextDiceReview(previous, next, sameGame, resumedVote) {
@@ -931,8 +1124,8 @@ function createDicePanel(dice, rolling = false) {
   panel.className = "dice-animation";
   panel.innerHTML =
     '<div class="rolling-faces" aria-hidden="true"></div><b role="status"></b>' +
-    '<div class="dice-pager" hidden><button type="button" aria-label="上一页骰子">‹</button>' +
-    '<span></span><button type="button" aria-label="下一页骰子">›</button></div>';
+    '<div class="dice-pager" hidden><button type="button">‹</button>' +
+    '<span></span><button type="button">›</button></div>';
   const heading = panel.querySelector("b");
   const faces = panel.querySelector(".rolling-faces");
   const pager = panel.querySelector(".dice-pager");
@@ -944,14 +1137,19 @@ function createDicePanel(dice, rolling = false) {
     revealed = !rolling;
   const pageCount = () => Math.ceil(dice.values.length / pageSize);
   function describe() {
-    const result = dice.review?.result;
+    previous.setAttribute("aria-label", t("上一页骰子", "Previous dice page"));
+    next.setAttribute("aria-label", t("下一页骰子", "Next dice page"));
+    const label = displayGameText(dice.label);
+    const result = dice.review?.result
+      ? displayGameText(dice.review.result)
+      : "";
     heading.textContent = revealed
-      ? dice.label +
+      ? label +
         " · " +
         dice.total +
         parityLabel(dice.parity) +
         (result ? " · " + result : "")
-      : dice.label + " · 掷骰中";
+      : label + t(" · 掷骰中", " · Rolling…");
   }
   const show = () => {
     for (let i = 0; i < faces.children.length; i++) {
@@ -1054,6 +1252,10 @@ function createDicePanel(dice, rolling = false) {
       position();
     },
     position: fit,
+    relocalize() {
+      describe();
+      fit();
+    },
     close() {
       clearInterval(tumbling);
       window.removeEventListener("resize", fit);
@@ -1154,7 +1356,9 @@ async function animateStrike({ strike, game: next, log }, signal) {
       contact,
       icon(hit ? "sword" : "shield") +
         "<b>" +
-        (hit ? "成功攻击" : "成功防御") +
+        (hit
+          ? t("成功攻击", "Attack succeeded")
+          : t("成功防御", "Defense succeeded")) +
         "</b>",
     );
     tone(hit ? 155 : 535);
@@ -1195,7 +1399,7 @@ async function animateStrike({ strike, game: next, log }, signal) {
       layer,
       "combat-result fallen",
       bounds.center,
-      icon("skull") + "<b>击败</b>",
+      icon("skull") + "<b>" + t("击败", "Defeated") + "</b>",
     );
   }
   tone(105);
@@ -1205,7 +1409,11 @@ async function animateStrike({ strike, game: next, log }, signal) {
 async function animateBattleEffect({ effect, game: next }, signal) {
   renderRoom(next, true);
   const { kind, target, changes } = effect;
-  const labels = { lock: "装备封锁", disable: "效果封印", cleanse: "状态净化" };
+  const labels = {
+    lock: t("装备封锁", "Equipment locked"),
+    disable: t("效果封印", "Effect disabled"),
+    cleanse: t("状态净化", "Effect cleansed"),
+  };
   const layer = $(".combat-effects");
   const fighter =
     $('[data-combatant="' + CSS.escape(target) + '"]') ||
@@ -1238,7 +1446,13 @@ async function animateBattleEffect({ effect, game: next }, signal) {
       "<b>" +
       labels[kind] +
       "</b><small>" +
-      changes.map((change) => textLines(change.label)).join("、") +
+      changes
+        .map((change) =>
+          textLines(
+            displayGameText(change.label, next.players, effect.monster),
+          ),
+        )
+        .join(t("、", ", ")) +
       "</small>",
   );
   result.setAttribute("role", "status");
@@ -1389,7 +1603,16 @@ async function request(route, body = {}) {
     }
     if (data.room) setRoom(data.room);
   } catch (e) {
-    notice(e.code || soloState ? e.message : "连接失败，正在等待房主服务。");
+    notice(
+      e.code
+        ? e.message
+        : soloState
+          ? displayGameText(e.message)
+          : t(
+              "连接失败，正在等待房主服务。",
+              "Connection lost. Waiting for the host server.",
+            ),
+    );
     if (e.code === "NO_ROOM" || e.code === "NO_SEAT") returnMenu(true);
   } finally {
     busy = false;
@@ -1409,7 +1632,12 @@ async function poll() {
       notice(e.message);
     } else if (Date.now() - lastPoll > 12500) {
       returnMenu();
-      notice("连接中断，使用原地址可返回房间。");
+      notice(
+        t(
+          "连接中断，使用原地址可返回房间。",
+          "Connection lost. Use the original address to rejoin the room.",
+        ),
+      );
     }
   } finally {
     polling = false;
@@ -1417,35 +1645,46 @@ async function poll() {
 }
 function roomOpts() {
   modal(
-    "房间选项",
+    t("房间选项", "Room options"),
     (room.id === "solo"
       ? ""
-      : "<p>房间地址　" +
+      : "<p>" +
+        t("房间地址　", "Room address ") +
         esc(room.url) +
         "</p>" +
-        button("copy", "复制邀请地址", "copy")) +
-      button("leave", "返回主菜单", "door", "cta") +
+        button("copy", t("复制邀请地址", "Copy invite address"), "copy")) +
+      button("leave", t("返回主菜单", "Return to menu"), "door", "cta") +
       (room.hostId === room.you
-        ? button("restart", "重新开始", "dice", "cta") +
-          button("destroy", "解散房间", "close", "cta")
+        ? button("restart", t("重新开始", "Restart"), "dice", "cta") +
+          button("destroy", t("解散房间", "Close room"), "close", "cta")
         : ""),
   );
 }
 function confirmation(route) {
   modal(
-    route === "restart" ? "重新开始游戏？" : "解散房间？",
+    route === "restart"
+      ? t("重新开始游戏？", "Restart the match?")
+      : t("解散房间？", "Close the room?"),
     "<p>" +
       (route === "restart"
-        ? "所有骑士将从第 1 格重新出发。"
-        : "本次对局和进度将结束。") +
+        ? t(
+            "所有骑士将从第 1 格重新出发。",
+            "All knights will start again on space 1.",
+          )
+        : t(
+            "本次对局和进度将结束。",
+            "This will end the current match and clear its progress.",
+          )) +
       "</p>" +
       button(
         "confirm-" + route,
-        route === "restart" ? "重新开始" : "解散房间",
+        route === "restart"
+          ? t("重新开始", "Restart")
+          : t("解散房间", "Close room"),
         "",
         "cta primary",
       ) +
-      button("close", "取消", "", "cta"),
+      button("close", t("取消", "Cancel"), "", "cta"),
   );
 }
 async function submitAction(actionId) {
@@ -1513,32 +1752,40 @@ async function click(e) {
     }
     if (d.tile) {
       if (controlsLocked()) return;
-      const t = room.game.board[Number(d.tile) - 1],
-        r = regions.find((x) => x[0] === t.biome);
+      const tile = room.game.board[Number(d.tile) - 1];
       modal(
-        "第 " + t.pos + " 格 · " + tiles[t.type][0],
+        t(`第 ${tile.pos} 格`, `Space ${tile.pos}`) +
+          " · " +
+          tileLabel(tile.type),
         "<p>" +
-          esc(r[1]) +
-          (t.terrain !== "plain" ? " · 触发特殊地形" : "") +
-          (t.to ? " · 通往第 " + t.to + " 格" : "") +
-          "</p>" +
-          (t.banana
-            ? "<p>这里放置了香蕉皮。经过的玩家会停在此格，可用净化清除并继续移动。</p>"
+          esc(regionLabel(tile.biome)) +
+          (tile.terrain !== "plain"
+            ? t(" · 触发特殊地形", " · Terrain effect applies")
             : "") +
-          (t.monster
+          (tile.to
+            ? t(` · 通往第 ${tile.to} 格`, ` · Leads to space ${tile.to}`)
+            : "") +
+          "</p>" +
+          (tile.banana
+            ? t(
+                "<p>这里放置了香蕉皮。经过的玩家会停在此格，可用净化清除并继续移动。</p>",
+                "<p>A banana peel is on this space. Passing knights stop here. Use Cleanse to remove it and continue moving.</p>",
+              )
+            : "") +
+          (tile.monster
             ? button(
                 "openMonster",
-                esc(cards[t.monster]?.name),
+                esc(cardFor(tile.monster)?.name),
                 "skull",
                 "soft",
-                'data-monster="' + esc(t.monster) + '"',
+                'data-monster="' + esc(tile.monster) + '"',
               )
             : "") +
           "<p>" +
           room.game.players
-            .filter((p) => p.pos === t.pos)
+            .filter((p) => p.pos === tile.pos)
             .map((p) => esc(p.name))
-            .join("　") +
+            .join(t("　", ", ")) +
           "</p>",
       );
       return;
@@ -1563,7 +1810,7 @@ async function click(e) {
     }
     const k = d.do;
     if (!k) return;
-    if (!["sound", "close"].includes(k)) tone();
+    if (!["settings", "close"].includes(k)) tone();
     if (k === "close") {
       close();
       return;
@@ -1593,12 +1840,8 @@ async function click(e) {
       detail(d.monster);
       return;
     }
-    if (k === "sound") {
-      muted = !muted;
-      store.set("muted", muted);
-      soundIcon();
-      tone();
-      notice(muted ? "音效已关闭" : "音效已开启");
+    if (k === "settings") {
+      settings();
       return;
     }
     if (k === "fullscreen") {
@@ -1635,21 +1878,26 @@ async function click(e) {
     }
     if (k === "legend") {
       modal(
-        "地图图例",
+        t("地图图例", "Map Legend"),
         '<div class="legend">' +
-          Object.values(tiles)
+          Object.entries(tiles)
             .map(
-              (t) =>
+              ([id, tile]) =>
                 '<span style="color:' +
-                t[2] +
+                tile[2] +
                 '">' +
-                icon(t[1]) +
+                icon(tile[1]) +
                 " " +
-                t[0] +
+                tileLabel(id) +
                 "</span>",
             )
             .join("") +
-          "</div><p>路线按数字从 1 到 100 蛇形前进，每 25 格更换环境，各区域内的格子随机排列。每种地形效果每回合最多生效一次。平原无额外效果。抵达沙漠先后退 1 格，再结算落点。从雨林主动移动前须判定，3 点及以上才可移动。抵达火山失去 1 点生命。踩到香蕉皮停下时直接结算该格，免于沙漠后退。使用净化可清除香蕉皮并继续移动。</p>",
+          "</div><p>" +
+          t(
+            "路线按数字从 1 到 100 蛇形前进，每 25 格更换环境，各区域内的格子随机排列。每种地形效果每回合最多生效一次。平原无额外效果。抵达沙漠先后退 1 格，再结算落点。从雨林主动移动前须判定，3 点及以上才可移动。抵达火山失去 1 点生命。踩到香蕉皮停下时直接结算该格，免于沙漠后退。使用净化可清除香蕉皮并继续移动。",
+            "Follow the winding route from space 1 to space 100. Each region covers 25 shuffled spaces. Each terrain effect applies once per turn. The Plains have no extra effect. In the Desert, move back 1 space before resolving your landing space. Roll 3 or higher to move out of the Rainforest. Lose 1 HP when you land in the Volcano. A banana peel stops you on its space and skips the Desert setback. Use Cleanse to remove the peel and continue moving.",
+          ) +
+          "</p>",
       );
       return;
     }
@@ -1666,12 +1914,15 @@ async function click(e) {
         const ok = document.execCommand("copy");
         ta.remove();
         if (!ok) {
-          modal("复制房间地址", '<input readonly value="' + esc(txt) + '">');
+          modal(
+            t("复制房间地址", "Copy room address"),
+            '<input readonly value="' + esc(txt) + '">',
+          );
           overlay.querySelector("input").select();
           return;
         }
       }
-      notice("已复制房间地址 " + txt);
+      notice(t("已复制房间地址 ", "Copied room address ") + txt);
       return;
     }
     if (k === "leave") {
@@ -1692,7 +1943,7 @@ async function click(e) {
       await request(k.slice(8));
     }
   } catch (err) {
-    notice(err.message || "操作失败。");
+    notice(err.message || t("操作失败。", "The action failed."));
   }
 }
 app.addEventListener("change", (e) => {
@@ -1702,6 +1953,34 @@ app.addEventListener("change", (e) => {
     profile.name = e.target.value.trim();
     store.set("profile", profile);
   }
+});
+overlay.addEventListener("input", (e) => {
+  if (e.target.id !== "settings-volume") return;
+  volume = Number(e.target.value);
+  store.set("volume", volume);
+  $(".settings-volume output").value = volume + "%";
+  if (masterGain)
+    masterGain.gain.setValueAtTime(volume / 100, audio.currentTime);
+});
+overlay.addEventListener("change", (e) => {
+  if (e.target.id === "settings-volume") tone();
+  if (e.target.id !== "settings-language") return;
+  const name = $("#pname")?.value;
+  store.set("language", setLanguage(e.target.value));
+  updatePageLanguage();
+  if (!room) {
+    showMenu();
+    if (name !== undefined) $("#pname").value = name;
+  } else if (!controlsLocked()) renderRoom();
+  diceAnimation?.relocalize();
+  const activeAnnouncement = $(".game-announcement");
+  if (activeAnnouncement) {
+    const text = displayGameText(activeAnnouncement.dataset.message);
+    activeAnnouncement.firstElementChild.lastChild.nodeValue = text;
+    announcementLive.textContent = text;
+  }
+  $("#notice").textContent = "";
+  settings(true);
 });
 document.addEventListener("click", click);
 app.addEventListener(
@@ -1769,11 +2048,19 @@ for (let i = 0; i < 18 && !reduced; i++) {
     "s";
   $("#dust").append(s);
 }
+updatePageLanguage();
 showMenu();
-soundIcon();
-const query = new URLSearchParams(location.search),
-  mode = query.get("mode");
-if (mode || hash.has("name")) history.replaceState(null, "", location.pathname);
+const mode = query.get("mode");
+if (mode || hash.has("name") || requestedLanguage) {
+  query.delete("lang");
+  query.delete("mode");
+  const search = query.toString();
+  history.replaceState(
+    null,
+    "",
+    location.pathname + (search ? "?" + search : ""),
+  );
+}
 info = await detect();
 if (info && (mode === "join" || mode === "create")) {
   await enter(mode);

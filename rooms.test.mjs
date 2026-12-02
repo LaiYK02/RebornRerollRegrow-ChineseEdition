@@ -25,6 +25,22 @@ test("shareable addresses prefer physical LAN then active VPN, and exclude disco
   );
 });
 
+test("the LAN bridge opens in English and forwards the language to the room", async (t) => {
+  const { origin } = await openServer(t);
+  const [english, chinese, script] = await Promise.all([
+    fetch(origin + "/connect?mode=join&lang=en").then((r) => r.text()),
+    fetch(origin + "/connect?mode=join").then((r) => r.text()),
+    fetch(origin + "/connect.mjs").then((r) => r.text()),
+  ]);
+  assert.match(english, /lang="en".*Connecting to the room/);
+  assert.match(chinese, /lang="zh-CN".*正在连接房间/);
+  assert.match(script, /'&lang=en'/);
+  assert.match(
+    script,
+    /location\.replace\('\/\?mode=' \+ mode \+ lang \+ location.hash\)/,
+  );
+});
+
 async function openServer(t, offlineMs = 10_000) {
   let now = 1_000;
   let nextClockRead;
