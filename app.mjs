@@ -1,7 +1,12 @@
 import { cards } from "./cards.mjs";
-import { newGame, restoreGame, act, view } from "./game.mjs";
-import { cardFor, getLanguage, setLanguage, t } from "./assets/i18n.mjs";
-import { gameText, localizeGame } from "./assets/game-en.mjs";
+import { newGame, restoreGame, act, view } from "./game.mjs?v=20261202b";
+import {
+  cardFor,
+  getLanguage,
+  setLanguage,
+  t,
+} from "./assets/i18n.mjs?v=20261202b";
+import { gameText, localizeGame } from "./assets/game-en.mjs?v=20261202b";
 import {
   esc,
   icon,
@@ -25,8 +30,9 @@ import {
   dieCube,
   diceLayout,
   pawns,
+  snareLabel,
   parityLabel,
-} from "./assets/ui.mjs?v=20261202";
+} from "./assets/ui.mjs?v=20261202b";
 
 const $ = (s) => document.querySelector(s);
 const app = $("#app"),
@@ -707,6 +713,8 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
     focusPanel = focused?.closest(".field-panel summary")?.parentElement.id,
     focusHand = focused?.closest(".hand-card")?.dataset.itemIndex,
     focusCard = focused?.closest("[data-card-choice]")?.dataset.cardChoice,
+    focusDuel = focused?.closest(".quick-battle-actions [data-action]")?.dataset
+      .action,
     chatInput = $("#chat input"),
     textValue = chatInput?.value,
     focus = focused === chatInput,
@@ -716,6 +724,8 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
     scroll = oldChat?.scrollTop,
     logTop = $(".logbox")?.scrollTop,
     rewardTop = $(".reward-panel")?.scrollTop,
+    quickBodyTop = $(".quick-battle-body")?.scrollTop,
+    quickHistoryTop = $(".quick-battle-history")?.scrollTop,
     handScroll = $(".item-hand")?.scrollLeft,
     openPanels = [...app.querySelectorAll(".field-panel[open]")].map(
       (panel) => panel.id,
@@ -732,6 +742,7 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
     $(".action-row")?.setAttribute("inert", "");
     $(".exit-dock .surrender-button")?.setAttribute("inert", "");
     $(".reward-panel")?.setAttribute("inert", "");
+    $(".quick-battle-actions")?.setAttribute("inert", "");
   }
   tickGameClock();
   updateOfflineVote();
@@ -744,6 +755,10 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
   if (handScroll && $(".item-hand")) $(".item-hand").scrollLeft = handScroll;
   if (rewardTop && $(".reward-card[data-card-choice]"))
     $(".reward-panel").scrollTop = rewardTop;
+  if (quickBodyTop && $(".quick-battle-body"))
+    $(".quick-battle-body").scrollTop = quickBodyTop;
+  if (quickHistoryTop && $(".quick-battle-history"))
+    $(".quick-battle-history").scrollTop = quickHistoryTop;
   document.body.classList.toggle("playing", !!room.game);
   const input = $("#chat input");
   if (input && textValue) input.value = textValue;
@@ -761,6 +776,12 @@ function renderRoom(displayGame = room?.game, combatResolving = false) {
     });
   } else if (focusCard) {
     $('[data-card-choice="' + CSS.escape(focusCard) + '"]')?.focus({
+      preventScroll: true,
+    });
+  } else if (focusDuel) {
+    $(
+      '.quick-battle-actions [data-action="' + CSS.escape(focusDuel) + '"]',
+    )?.focus({
       preventScroll: true,
     });
   }
@@ -907,9 +928,10 @@ function displayGameText(value, players = room?.game?.players ?? [], monster) {
   return getLanguage() === "en" ? gameText(value, players, monster) : value;
 }
 
-function nextDiceReview(previous, next, sameGame, resumedVote) {
+function nextDiceReview(previous, next, sameGame, resumedReview) {
   if (!next?.review?.key || !next.values?.length) return null;
-  if (!sameGame || resumedVote || next.rollId !== previous?.rollId) return next;
+  if (!sameGame || resumedReview || next.rollId !== previous?.rollId)
+    return next;
   if (next.review.key !== previous?.review?.key) return null;
   return reviewedDice || !sameDiceResult(previous, next) ? next : null;
 }
@@ -963,7 +985,19 @@ function setRoom(next) {
       : [];
   const dice = next.game?.dice;
   const resumedVote = old?.game?.offlineVote && !next.game?.offlineVote;
-  reviewedDice = nextDiceReview(old?.game?.dice, dice, sameGame, resumedVote);
+  const previousBattlePhase = old?.game?.battle?.phase;
+  const resumedDuel =
+    next.game?.battle &&
+    previousBattlePhase !== next.game.battle.phase &&
+    ["quickConfirm", "quickOffer", "surrenderConfirm"].includes(
+      previousBattlePhase,
+    );
+  reviewedDice = nextDiceReview(
+    old?.game?.dice,
+    dice,
+    sameGame,
+    resumedVote || resumedDuel,
+  );
   if (
     sameGame &&
     !reduced &&
@@ -1373,9 +1407,7 @@ async function animateStrike({ strike, game: next, log }, signal) {
     const el = fighters.get(id),
       bounds = positions.get(id);
     if (!el) continue;
-    if (reduced) {
-      el.classList.add("combat-fallen");
-    } else {
+    if (!reduced) {
       const pieces = effectAt(layer, "combat-fracture", bounds);
       pieces.setAttribute("aria-hidden", "true");
       pieces.style.width = bounds.width + "px";
@@ -1394,6 +1426,7 @@ async function animateStrike({ strike, game: next, log }, signal) {
         pieces.append(shard);
       }
       el.classList.add("combat-broken");
+      el.setAttribute("aria-hidden", "true");
     }
     effectAt(
       layer,
@@ -1784,7 +1817,11 @@ async function click(e) {
           "<p>" +
           room.game.players
             .filter((p) => p.pos === tile.pos)
-            .map((p) => esc(p.name))
+            .map(
+              (p) =>
+                esc(p.name) +
+                (p.movePenalty < 0 ? " (" + esc(snareLabel(p)) + ")" : ""),
+            )
             .join(t("　", ", ")) +
           "</p>",
       );
@@ -1801,9 +1838,17 @@ async function click(e) {
     }
     if (d.action) {
       const targetChoice = b.closest(".equipment-targets, .passives");
+      const duelChoice =
+        d.action === "quickBattle" || b.closest(".quick-battle-actions");
       await submitAction(d.action);
       if (targetChoice)
         $(".actions [data-action='confirmItem']")?.focus({
+          preventScroll: true,
+        });
+      if (duelChoice)
+        $(
+          ".quick-battle-actions [data-action], .actions [data-action='quickBattle']",
+        )?.focus({
           preventScroll: true,
         });
       return;

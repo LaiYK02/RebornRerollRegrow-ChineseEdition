@@ -35,46 +35,31 @@ function step(game, action, rng = () => 0) {
 const die = (n) => () => (n - 0.5) / 6;
 const ids = (g, id = actor(g)) => view(g, id).actions.map((a) => a.id);
 
-test("全局怪物等级跨玩家和存档共享，普通怪物杀死玩家后降一级，最低为零", () => {
-  let g = pair();
-  g.players[0].pos = 3;
-  g.players[0].atk = 2;
-  g.board[3].monster = "n01";
-  g.board[3].hp = 1;
-  step(g, "roll", die(1));
-  step(g, "attack", die(6));
-  assert.deepEqual(view(g, "b").monsterLevels, {
-    normal: 1,
-    elite: 0,
-    boss: 0,
-  });
-  step(g, ids(g)[0]);
-  g = restoreGame(JSON.parse(JSON.stringify(g)));
-  assert.equal(g.turn, "b");
-  g.players[1].pos = 8;
-  g.players[1].hp = 1;
-  g.board[8].monster = "n02";
-  step(g, "roll", die(1));
-  assert.deepEqual([g.battle.atk, g.battle.def, g.battle.hp], [4, 4, 2]);
-  step(g, "attack", die(1));
-  step(g, "defend", die(1));
-  assert.equal(g.players[1].pos, 1);
-  assert.deepEqual(view(g, "a").monsterLevels, {
-    normal: 0,
-    elite: 0,
-    boss: 0,
-  });
-  g.players[0].pos = 8;
-  g.players[0].hp = 1;
-  step(g, "roll", die(1));
-  assert.deepEqual([g.battle.atk, g.battle.def], [3, 3]);
-  step(g, "attack", die(1));
-  step(g, "defend", die(1));
-  assert.deepEqual(view(g, "b").monsterLevels, {
-    normal: 0,
-    elite: 0,
-    boss: 0,
-  });
+test("所有怪物共享按四位玩家当前地形计算的等级，返乡会立即降低加成", () => {
+  const roster = Array.from({ length: 4 }, (_, i) => ({
+    id: String(i),
+    name: "骑士" + i,
+  }));
+  const g = newGame(roster, fixedLayout);
+  [27, 51, 63, 81].forEach((pos, i) => (g.players[i].pos = pos));
+  g.monsterLevels = { normal: 99, elite: 99, boss: 99 };
+  const resumed = restoreGame(structuredClone(g));
+  assert.equal(view(resumed, "1").monsterLevel, 8);
+  assert.deepEqual(
+    view(resumed, "2").monsterLevelBreakdown.map(
+      ({ biome, players, points }) => [biome, players, points],
+    ),
+    [
+      ["plain", 0, 0],
+      ["desert", 1, 1],
+      ["rainforest", 2, 4],
+      ["volcano", 1, 3],
+    ],
+  );
+  resumed.players[0].items = ["i11"];
+  act(resumed, "0", "use:i11");
+  assert.equal(resumed.players[0].pos, 1);
+  assert.equal(view(resumed, "3").monsterLevel, 7);
 });
 
 test("五个独立座位有不同的默认棋色，第五位可行动并可重连", () => {
@@ -870,6 +855,12 @@ test("新对局按地区洗牌，保留难度、双向传送门和存档地图",
   assert.equal(g.board[0].type, "start");
   assert.equal(g.board[99].type, "finish");
   assert.notEqual(g.matchId, other.matchId);
+  assert.deepEqual(
+    [0, 25, 50, 75].map(
+      (i) => g.board.slice(i, i + 25).filter((t) => t.type === "duel").length,
+    ),
+    [4, 1, 3, 2],
+  );
   for (let i = 0; i < 100; i += 25) {
     const kinds = (game) =>
       game.board
@@ -1113,7 +1104,7 @@ test("barricades, ties in same-space clashes and duels at distant sites", () => 
   for (let i = 0; i < 20 && j.battle; i++) step(j, ids(j)[0], die(3));
   assert.equal(j.phase, "loot");
   assert.equal(j.actor, "b");
-  assert.deepEqual(c.alloc, { atk: 0, def: 1, act: 0 });
+  assert.deepEqual(c.alloc, { atk: 1, def: 0, act: 0 });
   assert.equal(actor(j), "a");
   step(j, "upgrade:atk");
   assert.equal(c.pos, 1);
@@ -1294,7 +1285,7 @@ test("offline seats retain progress, skip turns and can act after reconnecting",
   assert.equal(q.pos, 15);
   assert.equal(g.turn, "b");
   setOnline(g, "a", true);
-  step(g, "roll", die(5));
+  step(g, "roll", die(6));
   assert.equal(g.turn, "a");
   setOnline(g, "b", false);
   assert.deepEqual(q.items, ["i04"]);
@@ -1442,12 +1433,13 @@ function firstPvpStrike(g) {
     choose(g, action, die(2));
 }
 
-test("普通决斗由败者替胜者升级，败者直接增加防御，胜者自己拿战利品", () => {
+test("普通决斗由败者替胜者升级，败者直接增加攻击，胜者自己拿战利品", () => {
   const g = duelGame(),
     [a, b] = g.players;
   firstPvpStrike(g);
   assert.equal(a.pos, 1);
-  assert.equal(a.def, 2);
+  assert.equal(a.atk, 2);
+  assert.equal(a.def, 1);
   assert.equal(view(g, a.id).actor, a.id);
   assert.deepEqual(ids(g, b.id), []);
   assert.match(view(g, a.id).prompt, /替乙.*升级/);
@@ -1458,6 +1450,49 @@ test("普通决斗由败者替胜者升级，败者直接增加防御，胜者�
   act(g, b.id, "loot:c01");
   assert.deepEqual(b.gear, ["c01"]);
   assert.equal(view(g, a.id).players[1].milestones.normalGear, 1);
+});
+
+test("普通投降确认后由对方斩杀，斩杀才结算奖励并记录击杀动画", () => {
+  const g = duelGame(true),
+    [a, b, outsider] = g.players;
+  assert.deepEqual(ids(g, outsider.id), []);
+  act(g, a.id, "surrender");
+  assert.throws(() => act(g, b.id, "execute"));
+  act(g, a.id, "confirmSurrender");
+  assert.deepEqual(view(g, outsider.id).battle.execution, {
+    winnerId: b.id,
+    loserId: a.id,
+  });
+  assert.deepEqual(ids(g, b.id), ["execute"]);
+  assert.equal(a.pos, 7);
+  act(g, b.id, "execute");
+  assert.equal(a.pos, 1);
+  assert.equal(a.atk, 2);
+  assert.deepEqual(view(g, b.id).combatEvents.at(-1).fallen, [a.id]);
+  assert.deepEqual(ids(g, a.id), ["upgrade:atk", "upgrade:def", "upgrade:act"]);
+});
+
+test("快速战斗结果公开，败者投降前胜者无法斩杀，超出参与者的玩家不可操作", () => {
+  const g = duelGame(true),
+    [a, b, outsider] = g.players;
+  const items = [...b.items];
+  act(g, b.id, "quickBattle");
+  act(g, b.id, "confirmQuick");
+  assert.deepEqual(ids(g, a.id), ["acceptQuick", "rejectQuick"]);
+  assert.deepEqual(ids(g, outsider.id), []);
+  act(g, a.id, "acceptQuick", die(6));
+  const result = view(g, outsider.id).battle.quickResult;
+  assert.equal(result.winnerId, b.id);
+  assert.equal(result.loserId, a.id);
+  assert.ok(result.strikes > 0);
+  assert.throws(() => act(g, b.id, "execute"));
+  assert.deepEqual(ids(g, a.id), ["quickSurrender"]);
+  act(g, a.id, "quickSurrender");
+  assert.deepEqual(ids(g, b.id), ["execute"]);
+  act(g, b.id, "execute");
+  assert.deepEqual(b.items, items);
+  assert.equal(a.atk, 2);
+  assert.ok(ids(g, a.id).includes("upgrade:atk"));
 });
 
 test("五个无伤回合平手，双方保留位置和财物，直接结束决斗", () => {
@@ -1483,7 +1518,7 @@ test("五个无伤回合平手，双方保留位置和财物，直接结束决�
   assert.equal(g.turn, b.id);
 });
 
-test("主动净化骑士精神的胜者只取得战利品，败者照常增加防御", () => {
+test("主动净化骑士精神的胜者只取得战利品，败者照常增加攻击", () => {
   const g = duelGame(),
     [a, b] = g.players;
   b.items = ["i16", "i14"];
@@ -1492,7 +1527,7 @@ test("主动净化骑士精神的胜者只取得战利品，败者照常增加�
   choose(g, "use:i14:self:knight");
   choose(g, "confirmItem");
   firstPvpStrike(g);
-  assert.equal(a.def, 2);
+  assert.equal(a.atk, 2);
   assert.equal(g.phase, "loot");
   assert.deepEqual(g.upgrades, []);
   assert.ok(ids(g, b.id).includes("loot-item:0"));
@@ -1505,6 +1540,7 @@ test("离线决斗者返乡且保留牌，胜者自行升级并继续对局", ()
   assert.equal(g.battle, null);
   assert.equal(a.pos, 1);
   assert.equal(a.def, 1);
+  assert.equal(a.atk, 1);
   assert.deepEqual(a.gear, ["c01"]);
   assert.deepEqual(a.items, ["i02"]);
   assert.equal(view(g, "c").offlineVote, null);
@@ -1567,6 +1603,8 @@ test("第十轮起全属性为一返乡，逐人播放首次与重复重生公�
     view(g, "a").announcements.map(({ text }) => text),
     ["重生之“甲”依旧是小兵", "重生之“甲”TM又重生了"],
   );
+  assert.equal(p.atk, 2);
+  assert.equal(p.alloc.atk, 1);
   p.def = 2;
   goHome();
   assert.equal(view(g, "a").announcements.length, 2);
@@ -1665,8 +1703,10 @@ function chooseAdventureAction(g, snapshot) {
     (g.phase === "offer" || g.phase === "loot")
   )
     return [...options].sort((a, b) => score(b) - score(a))[0];
-  const hardestTier = Math.max(...Object.values(snapshot.monsterLevels));
-  const attackTarget = Math.max(3, Math.ceil((hardestTier + 8) / 3.5));
+  const attackTarget = Math.max(
+    3,
+    Math.ceil((snapshot.monsterLevel + 8) / 3.5),
+  );
   const improve =
     p.atk < attackTarget
       ? "atk"

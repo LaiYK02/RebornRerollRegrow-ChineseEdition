@@ -194,7 +194,7 @@ export const cards = {
     id: "l05",
     name: "荆棘战甲",
     kind: "传说装备",
-    text: "防御判定值 +3。成功防御后反击 1 点实际伤害。\n防御判定比对方攻击判定每高 5 点，额外造成 1 点实际伤害。",
+    text: "防御判定值 +3。成功防御后反击 1 点实际伤害。\n防御判定比对方攻击判定每高 10 点，额外造成 1 点实际伤害。",
     quote: "",
     effects: [],
     copies: 1,
@@ -257,7 +257,7 @@ export const cards = {
     id: "l12",
     name: "汲血圣杯",
     kind: "传说装备",
-    text: "每轮造成伤害后，你可以进行一次判定。\n掷出 4–6 时，回复 1 点生命。掷出 1–3 时，判定失败。",
+    text: "每次造成实际伤害后，你都可以进行一次判定。被动效果造成的伤害也可触发。\n掷出 4–6 时，回复 1 点生命。掷出 1–3 时，判定失败。",
     quote: "",
     effects: [],
     copies: 1,
@@ -698,16 +698,6 @@ export const cards = {
     quote: "“天地与我并生，万物与我为一”",
   },
 };
-
-export const monsterTierLabels = {
-  normal: "普通怪物",
-  elite: "精英怪物",
-  boss: "头目",
-};
-
-export function monsterTier(id) {
-  return { n: "normal", e: "elite", b: "boss" }[id[0]];
-}
 
 export function monsterProfile(id, biome) {
   const { atk, def, hp } = cards[id];

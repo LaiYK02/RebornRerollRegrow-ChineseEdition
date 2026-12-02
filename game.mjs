@@ -11,7 +11,8 @@ import {
   battleMonsterState,
   restoreEnemyLanes,
   restoreBattleRules,
-} from "./battle.mjs";
+  monsterLevelBreakdown,
+} from "./battle.mjs?v=20261202b";
 
 const stats = { atk: "攻击", def: "防御", act: "行动" };
 export const MAX_PLAYERS = 5;
@@ -47,8 +48,6 @@ const emptyMilestones = () => ({
   eliteKills: 0,
   bossKills: 0,
 });
-const initialMonsterLevels = () => ({ normal: 0, elite: 0, boss: 0 });
-
 function log(game, message) {
   game.log.push(message);
   if (game.log.length > 120) game.log.splice(0, game.log.length - 120);
@@ -60,7 +59,7 @@ function announce(game, text, kind) {
   if (events.length > 24) events.shift();
 }
 
-function board(rng) {
+function board(rng, legacy = false) {
   const result = Array.from({ length: 100 }, (_, i) => {
     const biome = ["plain", "desert", "rainforest", "volcano"][
       Math.floor(i / 25)
@@ -71,20 +70,24 @@ function board(rng) {
     start: [1],
     finish: [100],
     normal: [
-      4, 9, 13, 14, 22, 25, 27, 28, 34, 36, 40, 41, 44, 46, 53, 61, 63, 71,
+      4, 9, 13, 14, 20, 22, 25, 27, 28, 34, 36, 40, 41, 44, 46, 53, 61, 63, 67,
+      71,
     ],
-    elite: [19, 38, 49, 50, 59, 64, 66, 72, 74, 81, 84, 86, 91, 94, 96],
+    elite: [19, 38, 49, 50, 59, 64, 66, 72, 74, 81, 84, 86, 91, 94, 95, 96],
     boss: [32, 43, 54, 69, 78, 87, 98],
     chest: [6, 10, 17, 29, 39, 51, 62, 73],
     legendaryChest: [82, 92],
-    item: [3, 12, 23, 31, 42, 52, 65, 75, 80, 83, 93],
+    item: [3, 12, 23, 31, 42, 47, 52, 65, 75, 80, 83, 93],
     rest: [2, 8, 18, 26, 37, 48, 58, 68, 77, 88, 97],
-    duel: [7, 11, 16, 20, 24, 35, 47, 55, 57, 67, 70, 79, 89, 95],
+    duel: [7, 11, 16, 24, 35, 55, 57, 70, 79, 89],
     trap: [5, 21, 30, 56, 85, 99],
     portal: [15, 33, 45, 60, 76, 90],
   };
   for (const [type, positions] of Object.entries(spaces)) {
     for (const pos of positions) result[pos - 1].type = type;
+  }
+  if (legacy) {
+    for (const pos of [20, 47, 67, 95]) result[pos - 1].type = "duel";
   }
   spaces.boss.forEach((pos, i) => {
     const id = "b0" + (i + 1);
@@ -118,7 +121,7 @@ function board(rng) {
 }
 
 export function restoreGame(game, rng = Math.random, now = Date.now()) {
-  game.monsterLevels ??= initialMonsterLevels();
+  delete game.monsterLevels;
   game.startedAt ??= now;
   if (game.winner) game.finishedAt ??= now;
   for (const p of game.players) p.milestones ??= emptyMilestones();
@@ -130,7 +133,7 @@ export function restoreGame(game, rng = Math.random, now = Date.now()) {
     }
   }
   // Version 6 introduced shuffled maps; only earlier saves use the fixed layout.
-  const layout = (game.rulesVersion ?? 0) < 6 ? board() : null;
+  const layout = (game.rulesVersion ?? 0) < 6 ? board(null, true) : null;
   let wasLegacyBoard = false;
   for (const tile of game.board) {
     wasLegacyBoard ||= tile.terrain !== tile.biome;
@@ -336,7 +339,6 @@ export function newGame(roster, rng = Math.random, now = Date.now()) {
   return {
     players,
     upgrades: [],
-    monsterLevels: initialMonsterLevels(),
     rulesVersion,
     matchId: matchId(),
     startedAt: now,
@@ -492,6 +494,10 @@ function relocate(game, p, position, death = false, stepwise = false) {
   ) {
     const phrase = p.rebornAsRecruit ? "TM又重生了" : "依旧是小兵";
     announce(game, `重生之“${p.name}”${phrase}`, "rebirth");
+    if (p.rebornAsRecruit) {
+      upgrade(p, "atk");
+      log(game, p.name + " 的攻击提升 1 点。");
+    }
     p.rebornAsRecruit = true;
   }
 }
@@ -653,7 +659,7 @@ function settleBattle(game, outcome, rng, now) {
   if (outcome.type === "pvpWin") {
     const winner = player(game, outcome.winnerId),
       loser = player(game, outcome.loserId);
-    if (!outcome.offline) upgrade(loser, "def");
+    if (!outcome.offline) upgrade(loser, "atk");
     respawn(game, loser, { duel: true });
     const qualifies =
       outcome.offline || !b.knightCleansedBy?.includes(winner.id);
@@ -669,7 +675,7 @@ function settleBattle(game, outcome, rng, now) {
       game,
       outcome.offline
         ? `${loser.name} 掉线判负并返回起点。${winner.name} 可自选一次升级。`
-        : `${winner.name} 赢得决斗。${loser.name} 的防御点数 +1。` +
+        : `${winner.name} 赢得决斗。${loser.name} 的攻击点数 +1。` +
             (qualifies ? "" : "胜者已净化骑士精神，本次无升级。"),
     );
     if (!outcome.offline && loser.gear.length + loser.items.length)
@@ -1318,8 +1324,9 @@ function actions(game, id) {
     return game.offlineVote.votes.includes(id)
       ? []
       : [action("skipOffline", "确认跳过离线玩家的回合")];
-  if (actorId(game) !== id) return [];
   const required = pendingUpgrade(game);
+  if (!required && game.phase === "battle") return battleActions(game, id);
+  if (actorId(game) !== id) return [];
   if (required) {
     const loss = required.kind === "downgrade";
     return Object.entries(stats)
@@ -1336,7 +1343,6 @@ function actions(game, id) {
         ),
       );
   }
-  if (game.phase === "battle") return battleActions(game, id);
   if (game.phase === "banana")
     return [
       ...(carried(p, "i14") ? [itemAction("i14", "使用净化")] : []),
@@ -1834,6 +1840,7 @@ function boardStats(p) {
 
 export function view(game, id, now = Date.now()) {
   const b = game.battle;
+  const levelBreakdown = monsterLevelBreakdown(game);
   let battle = null;
   const choosing =
     !game.winner &&
@@ -1882,6 +1889,9 @@ export function view(game, id, now = Date.now()) {
       "strikeResult",
       "effectEntries",
       "statusEntries",
+      "duelDecision",
+      "execution",
+      "quickResult",
     ];
     battle = Object.fromEntries(
       fields.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]),
@@ -1937,7 +1947,11 @@ export function view(game, id, now = Date.now()) {
         ? "upgrade"
         : game.phase,
     round: game.round,
-    monsterLevels: game.monsterLevels ?? initialMonsterLevels(),
+    monsterLevel: levelBreakdown.reduce(
+      (total, region) => total + region.points,
+      0,
+    ),
+    monsterLevelBreakdown: levelBreakdown,
     elapsedMs: Math.max(0, (game.finishedAt ?? now) - (game.startedAt ?? now)),
     announcements: game.announcements || [],
     offlineVote: offlineVoteProgress(game),

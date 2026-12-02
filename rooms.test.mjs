@@ -434,6 +434,36 @@ async function startDuel(t, offlineMs) {
   return { ...match, room };
 }
 
+test("LAN duel invitations and surrender acknowledge the correct seat exactly once", async (t) => {
+  const {
+    seats: [champion, challenger, witness],
+    state,
+    request,
+  } = await startDuel(t);
+  async function move(seat, actionId, expected = 200) {
+    const before = await state(seat);
+    const response = await request("action", {
+      token: seat.token,
+      body: { actionId, revision: before.revision },
+    });
+    assert.equal(response.status, expected);
+    return response.room;
+  }
+  await move(challenger, "quickBattle");
+  await move(challenger, "confirmQuick");
+  await move(witness, "acceptQuick", 400);
+  await move(champion, "rejectQuick");
+  await move(challenger, "quickBattle", 400);
+  assert.equal((await state(champion)).game.actor, champion.room.you);
+  await move(challenger, "surrender");
+  await move(challenger, "confirmSurrender");
+  await move(challenger, "execute", 400);
+  const room = await move(champion, "execute");
+  assert.deepEqual(room.game.combatEvents.at(-1).fallen, [challenger.room.you]);
+  const loser = room.game.players.find((p) => p.id === challenger.room.you);
+  assert.deepEqual([loser.pos, loser.atk, loser.def], [1, 2, 1]);
+});
+
 test("a duel forfeiture returns the disconnected knight to start and lets the winner choose an upgrade", async (t) => {
   const {
     seats: [champion, challenger],

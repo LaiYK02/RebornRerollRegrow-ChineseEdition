@@ -1163,6 +1163,99 @@ html:has(body.playing) {
   z-index: 8;
   background: radial-gradient(ellipse, #fff1d5f5 30%, #d7c3a5f5);
 }
+.quick-battle-panel {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(5px, 1vh, 12px);
+  padding: clamp(8px, 1.5vw, 22px);
+  border-radius: inherit;
+  background: radial-gradient(ellipse at top, #fff6df, #e9dbb8 78%);
+  color: #463d2c;
+}
+.quick-battle-panel h2,
+.quick-battle-panel h3,
+.quick-battle-panel p {
+  margin: 0;
+}
+.quick-battle-panel h2 {
+  color: #593f25;
+  text-align: center;
+  font-size: clamp(17px, 2.2vw, 30px);
+}
+.quick-battle-body {
+  min-width: 0;
+  overflow: auto;
+}
+.quick-battle-message,
+.quick-battle-result {
+  padding: 3px 0 7px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: clamp(12px, 1.3vw, 16px);
+}
+.quick-battle-result strong {
+  color: #293b2f;
+}
+.quick-battle-panel .quick-battle-reason {
+  padding-bottom: 7px;
+  color: #64533b;
+  text-align: center;
+  font-size: 12px;
+}
+.quick-battle-fighters,
+.quick-battle-history table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: #fff8e4;
+  font-size: clamp(10px, 1.15vw, 14px);
+}
+.quick-battle-panel :is(th, td) {
+  padding: 4px clamp(2px, 0.55vw, 7px);
+  border: 1px solid #c9ad7d;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.quick-battle-panel thead th {
+  background: #efe1bd;
+}
+.quick-battle-fighters thead th:first-child,
+.quick-battle-history thead th:nth-child(2) {
+  width: 29%;
+}
+.quick-battle-checks {
+  margin-top: 6px;
+}
+.quick-battle-checks h3 {
+  padding-bottom: 4px;
+  font-size: clamp(12px, 1.4vw, 16px);
+}
+.quick-battle-history {
+  max-height: clamp(77px, 15vh, 168px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quick-battle-history thead th {
+  position: sticky;
+  top: 0;
+}
+.quick-battle-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-battle-actions:empty {
+  display: none;
+}
+.quick-battle-actions [data-action="execute"] {
+  color: #fff1cb;
+  background: linear-gradient(#914e3d, #623c35);
+  border-color: #8c513d;
+}
 .reward-cards {
   flex: 1 0 auto;
   display: flex;
@@ -1296,12 +1389,27 @@ html:has(body.playing) {
   grid-row: 2;
 }
 .pawn {
+  position: relative;
   display: flex;
   align-items: center;
   flex-direction: column;
   justify-content: center;
   min-height: 0;
   overflow: hidden;
+}
+.snare-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #743343;
+  color: #fff3d0;
+  box-shadow: 0 0 0 1px #ffd97b;
+  font-size: clamp(6px, 0.7vw, 11px);
+  font-weight: 850;
+  line-height: 1.1;
 }
 .pawn b {
   font-size: clamp(5px, 0.61vw, 10px);
@@ -1533,9 +1641,8 @@ html:has(body.playing) {
 .enemy-line .battle-art {
   height: clamp(42px, 13vh, 140px);
 }
-.combat-enemy-defeated {
-  opacity: 0.62;
-  filter: grayscale(0.85);
+.empty-combat-seat {
+  visibility: hidden;
 }
 .combat-target {
   border-color: #ad7227;
@@ -2012,6 +2119,16 @@ html:has(body.playing) {
 .monster-level-list small {
   margin-left: 5px;
   color: #48604c;
+}
+.monster-level-value {
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: #f4d791;
+  color: #433721;
+  font-variant-numeric: tabular-nums;
+}
+.monster-level-total {
+  font-weight: 800;
 }
 :root[lang="en"] .monster-level-list > div {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2921,9 +3038,6 @@ body {
 .combat-broken {
   opacity: 0;
 }
-.combat-fallen {
-  filter: grayscale(0.85);
-}
 @keyframes combat-lunge {
   0%,
   100% {
@@ -3389,10 +3503,6 @@ body {
 .split-slime.target {
   border-color: #a86218;
   background: #fff2c8;
-}
-.split-slime.defeated img {
-  filter: grayscale(1);
-  opacity: 0.45;
 }
 .hud-card.turn-reminder {
   outline: 2px solid #e3a23e;

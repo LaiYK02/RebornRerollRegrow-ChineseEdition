@@ -6,6 +6,8 @@ import {
   battleActions,
   playerStats,
   refreshAttackAllowance,
+  monsterLevel,
+  monsterLevelBreakdown,
 } from "./battle.mjs";
 
 const ones = () => 0;
@@ -37,17 +39,197 @@ function choose(s, id, rng = ones) {
 }
 function play(s, id, rng = ones) {
   let outcome = choose(s, id, rng);
-  let available = choices(s).filter((id) => id !== "surrender");
+  let available = choices(s).filter(
+    (id) => !["surrender", "quickBattle"].includes(id),
+  );
   while (
     available.length === 1 &&
     ["confirm", "confirmAttack", "confirmEquipment"].includes(available[0])
   ) {
     outcome = choose(s, available[0], rng);
-    available = choices(s).filter((id) => id !== "surrender");
+    available = choices(s).filter(
+      (id) => !["surrender", "quickBattle"].includes(id),
+    );
   }
   return outcome;
 }
 const choices = (s) => battleActions(s, s.battle.actorId).map((a) => a.id);
+
+function quickDuel(s, inviter, rng = ones) {
+  actBattle(s, inviter, "quickBattle", rng);
+  actBattle(s, inviter, "confirmQuick", rng);
+  return choose(s, "acceptQuick", rng);
+}
+
+test("决斗两方可在攻防判定中投降，取消恢复原阶段，只有胜者能斩杀", () => {
+  const s = state(hero("甲"), hero("乙", { gear: ["l04", "l15"] }));
+  startBattle(s, { attackerId: "甲", defenderId: "乙" });
+  const stages = [
+    ["attack", "attack"],
+    ["attackReview", "confirmAttack"],
+    ["defend", "defend"],
+    ["reaction", "confirm"],
+  ];
+  for (const [phase, next] of stages) {
+    const frozen = structuredClone(s.battle);
+    assert.equal(frozen.phase, phase);
+    actBattle(s, "乙", "surrender");
+    assert.deepEqual(battleActions(s, "甲"), []);
+    choose(s, "cancelSurrender");
+    assert.deepEqual(s.battle, frozen);
+    choose(s, next);
+  }
+  actBattle(s, "乙", "surrender");
+  choose(s, "confirmSurrender");
+  assert.deepEqual(battleActions(s, "乙"), []);
+  assert.deepEqual(choices(s), ["execute"]);
+  assert.equal(s.players[1].hp, 10);
+  assert.throws(() => actBattle(s, "乙", "execute"));
+  assert.deepEqual(choose(s, "execute"), {
+    type: "pvpWin",
+    winnerId: "甲",
+    loserId: "乙",
+  });
+  assert.equal(s.players[1].hp, 0);
+  assert.deepEqual(s.players[1].gear, ["l04", "l15"]);
+  assert.deepEqual(
+    s.combatEvents.map((e) => [e.attacker, e.defender, e.hit, e.fallen]),
+    [["甲", "乙", true, ["乙"]]],
+  );
+});
+
+test("快速战斗确认前可取消，拒绝保留当前骰点与操作，每位邀请者只能发送一次", () => {
+  const s = state(hero("甲"), hero("乙"));
+  startBattle(s, { attackerId: "甲", defenderId: "乙" });
+  choose(s, "attack", sixes);
+  const previous = structuredClone(s.battle);
+  const dice = structuredClone(s.dice);
+  actBattle(s, "乙", "quickBattle");
+  choose(s, "cancelQuick");
+  assert.deepEqual(s.battle, previous);
+  actBattle(s, "乙", "quickBattle");
+  choose(s, "confirmQuick");
+  assert.deepEqual(battleActions(s, "乙"), []);
+  assert.deepEqual(choices(s), ["acceptQuick", "rejectQuick"]);
+  assert.throws(() => actBattle(s, "乙", "acceptQuick"));
+  choose(s, "rejectQuick");
+  assert.deepEqual(s.battle, { ...previous, quickInviters: ["乙"] });
+  assert.deepEqual(s.dice, dice);
+  assert.throws(() => actBattle(s, "乙", "quickBattle"));
+  assert.ok(choices(s).includes("quickBattle"));
+});
+
+test("快速战斗保留当前已投结果，跳过主动道具装备，保留名刀与凤凰，结算只播放一击", () => {
+  const s = state(
+    hero("甲", { hp: 6, gear: ["l03", "l12", "c09"], items: ["i03"] }),
+    hero("乙", { hp: 1, gear: ["l15", "l04", "c12"], items: ["i02"] }),
+  );
+  startBattle(s, { attackerId: "甲", defenderId: "乙" });
+  choose(s, "attack", sixes);
+  const lastRoll = structuredClone(s.dice);
+  quickDuel(s, "乙");
+  assert.equal(s.battle.phase, "quickResult");
+  const result = s.battle.quickResult;
+  assert.equal(result.rounds, 12);
+  assert.equal(result.strikes, 23);
+  assert.equal(result.reason, "knockout");
+  assert.deepEqual(result.fighters, [
+    { id: "甲", startHp: 6, endHp: 6, strikes: 12, hits: 12, damage: 11 },
+    { id: "乙", startHp: 1, endHp: 0, strikes: 11, hits: 0, damage: 0 },
+  ]);
+  assert.equal(result.history.length, 20);
+  assert.deepEqual(result.history.at(-1), {
+    round: 12,
+    attackerId: "甲",
+    defenderId: "乙",
+    attack: 1,
+    defense: 1,
+    hit: true,
+    damage: 1,
+    thornDamage: 0,
+  });
+  assert.deepEqual(s.dice, lastRoll);
+  assert.equal(s.combatEvents?.length ?? 0, 0);
+  assert.deepEqual(s.players[1].gear, ["l15", "l04", "c12"]);
+  assert.deepEqual(battleActions(s, "甲"), []);
+  assert.deepEqual(choices(s), ["quickSurrender"]);
+  choose(s, "quickSurrender");
+  assert.deepEqual(choices(s), ["execute"]);
+  assert.deepEqual(choose(s, "execute"), {
+    type: "pvpWin",
+    winnerId: "甲",
+    loserId: "乙",
+  });
+  assert.deepEqual(s.players[1].gear, ["l15", "c12"]);
+  assert.deepEqual(
+    s.players.map((p) => p.items),
+    [["i03"], ["i02"]],
+  );
+  assert.equal(s.combatEvents.length, 1);
+  assert.deepEqual(s.combatEvents[0].fallen, ["乙"]);
+  assert.deepEqual(s.dice, lastRoll);
+});
+
+test("快速战斗的荆棘按每溢出 10 点反击，且报告正确记录反击伤害", () => {
+  const s = state(
+    hero("甲", { hp: 2 }),
+    hero("乙", { def: 8, hp: 5, gear: ["l05", "l12"] }),
+  );
+  startBattle(s, { attackerId: "甲", defenderId: "乙" });
+  quickDuel(s, "甲");
+  const result = s.battle.quickResult;
+  assert.deepEqual(result.history, [
+    {
+      round: 1,
+      attackerId: "甲",
+      defenderId: "乙",
+      attack: 1,
+      defense: 11,
+      hit: false,
+      damage: 0,
+      thornDamage: 2,
+    },
+  ]);
+  assert.deepEqual(
+    result.fighters.map((f) => [f.damage, f.endHp]),
+    [
+      [0, 0],
+      [2, 5],
+    ],
+  );
+  assert.equal(result.loserId, "甲");
+});
+
+test("快速战斗保留连续五轮无伤判定。平局可直接结束，生命有差距时先投降再斩杀", () => {
+  for (const same of [true, false]) {
+    const s = state(hero("甲"), hero("乙", { hp: same ? 10 : 9 }));
+    startBattle(s, { attackerId: "甲", defenderId: "乙" });
+    for (let i = 0; i < 4; i++) {
+      duelTurn(s);
+      duelTurn(s);
+    }
+    const eventCount = s.combatEvents.length;
+    quickDuel(s, "乙");
+    const result = s.battle.quickResult;
+    assert.equal(result.rounds, 1);
+    assert.equal(result.strikes, 2);
+    assert.equal(result.reason, "quiet");
+    assert.equal(result.draw, same);
+    assert.equal(s.combatEvents.length, eventCount);
+    if (same) {
+      assert.deepEqual(choices(s), ["finishQuickDraw"]);
+      assert.deepEqual(choose(s, "finishQuickDraw"), { type: "pvpDraw" });
+      assert.equal(s.combatEvents.length, eventCount);
+    } else {
+      assert.equal(result.winnerId, "甲");
+      assert.deepEqual(choices(s), ["quickSurrender"]);
+      choose(s, "quickSurrender");
+      choose(s, "execute");
+      assert.equal(s.combatEvents.length, eventCount + 1);
+      assert.deepEqual(s.combatEvents.at(-1).fallen, ["乙"]);
+    }
+  }
+});
 
 test("三相战印每五行动给攻击和防御各加一点，长矛只减二防御", () => {
   const s = state(
@@ -69,55 +251,70 @@ test("坚壁塔盾使攻击判定减二，防御判定仍加三", () => {
   assert.equal(s.battle.last.defense, 5);
 });
 
-test("杀死一只哥布林后，另一只立刻以同级加成攻击", () => {
+test("杀死一只哥布林不改变第二只哥布林的攻防", () => {
   const s = encounter("n04", { atk: 2 }, { monsterHp: 1 });
   play(s, "attack", sixes);
-  assert.equal(s.monsterLevels?.normal, 1);
+  assert.equal(monsterLevel(s), 0);
   assert.equal(s.battle.attackRoll.id, "$monster:1");
-  assert.equal(s.battle.attackRoll.total, 4);
+  assert.equal(s.battle.attackRoll.total, 3);
   assert.deepEqual(
     s.battle.enemies.map(({ atk, def }) => [atk, def]),
     [
-      [4, 3],
-      [4, 3],
+      [3, 2],
+      [3, 2],
     ],
   );
 });
 
-test("精英史莱姆和分裂体分属不同等级，玩家放弃不降级", () => {
+test("精英史莱姆分裂和玩家放弃战斗均不改变区域等级", () => {
   const s = encounter("e03", { atk: 2 }, { monsterHp: 1 });
   play(s, "attack", sixes);
-  assert.equal(s.monsterLevels?.elite, 1);
+  assert.equal(monsterLevel(s), 0);
   assert.equal(s.battle.attackRoll.total, 3);
   play(s, "defend", sixes);
   play(s, "defend", sixes);
   play(s, "surrender");
   play(s, "confirmSurrender");
-  assert.equal(s.monsterLevels.elite, 1);
-  assert.equal(s.monsterLevels.normal ?? 0, 0);
+  assert.equal(monsterLevel(s), 0);
 });
 
-test("原初之王与普通头目的等级独立", () => {
-  const s = state(hero("甲", { hp: 1 }));
-  s.monsterLevels = { normal: 4, elite: 2, boss: 5 };
+test("所有已入座玩家的位置计入世界等级，原初之王豁免加成", () => {
+  const s = state(
+    hero("甲", { hp: 1, pos: 1 }),
+    hero("乙", { pos: 2 }),
+    hero("丙", { pos: 3, online: false }),
+    hero("丁", { pos: 4 }),
+  );
+  s.board = ["plain", "desert", "rainforest", "volcano"].map((biome) => ({
+    biome,
+  }));
+  assert.deepEqual(
+    monsterLevelBreakdown(s),
+    s.board.map(({ biome }, i) => ({ biome, players: 1, points: i })),
+  );
+  assert.equal(monsterLevel(s), 6);
   startBattle(s, { attackerId: "甲", monsterId: "final" }, die(1));
   assert.equal(s.battle.baseAtk, 4);
   play(s, "attack", die(1));
   play(s, "defend", die(1));
-  assert.deepEqual(s.monsterLevels, { normal: 4, elite: 2, boss: 5 });
+  s.players[1].pos = 4;
+  assert.equal(monsterLevel(s), 8);
 });
 
-test("七宗罪头目只改变头目等级，等级加成不增加生命值", () => {
+test("七宗罪头目按当前区域总等级增加攻防，生命值维持牌面数值", () => {
   const s = encounter("b06", { atk: 8 }, { monsterHp: 1 });
   assert.equal(play(s, "attack", sixes).type, "monsterWin");
-  assert.deepEqual(s.monsterLevels, { boss: 1 });
+  assert.equal(monsterLevel(s), 0);
+  s.board = [{ biome: "volcano" }];
+  s.players[0].pos = 1;
   s.players[0].atk = 1;
   s.players[0].hp = 1;
   startBattle(s, { attackerId: "甲", monsterId: "b06" });
   assert.equal(s.battle.hp, 10);
+  assert.equal(s.battle.atk, s.battle.base.atk + 3);
   play(s, "attack");
   assert.equal(play(s, "defend").type, "monsterLoss");
-  assert.deepEqual(s.monsterLevels, { boss: 0 });
+  assert.equal(monsterLevel(s), 3);
 });
 
 test("两只哥布林各自受伤并依次攻击，逃跑重遇保留两份生命", () => {
@@ -303,7 +500,7 @@ test("色欲使用原始单骰，必中刻印优先，行动次数与缴械额�
   assert.equal(t.battle.last.hit, true);
 });
 
-test("59 防御对 52 攻击，荆棘战甲以溢出 7 计算 2 点反击", () => {
+test("59 防御对 52 攻击，荆棘战甲以溢出 7 计算 1 点反击", () => {
   const s = encounter("b03", { def: 10, gear: ["l05"] });
   s.battle.base.atk = 49;
   play(s, "attack", die(1));
@@ -311,7 +508,7 @@ test("59 防御对 52 攻击，荆棘战甲以溢出 7 计算 2 点反击", () =
   play(s, "defend", () => die(rolls.shift())());
   assert.equal(s.battle.last.attack, 52);
   assert.equal(s.battle.last.defense, 59);
-  assert.equal(s.battle.hp, 8);
+  assert.equal(s.battle.hp, 9);
 });
 
 test("净化可以解除嫉妒装备诅咒，但暴食衰减只能移除对应效果", () => {
@@ -420,8 +617,16 @@ test("决斗攻击骰确认后才轮到对手，重掷播放新骰点", () => {
   startBattle(s, { attackerId: "甲", defenderId: "乙" });
   choose(s, "attack", die(1));
   const firstRoll = s.dice.rollId;
-  assert.deepEqual(choices(s), ["confirmAttack", "use:i08"]);
-  assert.deepEqual(battleActions(s, "乙"), []);
+  assert.deepEqual(choices(s), [
+    "confirmAttack",
+    "use:i08",
+    "quickBattle",
+    "surrender",
+  ]);
+  assert.deepEqual(
+    battleActions(s, "乙").map((a) => a.id),
+    ["quickBattle", "surrender"],
+  );
   choose(s, "use:i08", die(5));
   assert.equal(s.dice.rollId, firstRoll + 1);
   assert.deepEqual(s.dice.values, [5]);
@@ -992,7 +1197,7 @@ test("震魂锤令对方无法防御攻击，净化可在对方下一攻击轮�
   assert.ok(choices(s).includes("attack"));
 });
 
-test("成功防御可选择赌命护腕，荆棘反击且汲血圣杯每轮只发动一次", () => {
+test("成功防御可选择赌命护腕，同一轮每次攻击造成伤害都可发动汲血圣杯", () => {
   const bracer = encounter("e01", { def: 5, hp: 7, gear: ["c12", "l05"] });
   play(bracer, "attack");
   play(bracer, "defend");
@@ -1005,8 +1210,9 @@ test("成功防御可选择赌命护腕，荆棘反击且汲血圣杯每轮只�
   assert.equal(chalice.battle.phase, "optional");
   play(chalice, "equipment", sixes);
   play(chalice, "attack");
-  assert.equal(chalice.battle.phase, "attack");
-  assert.equal(chalice.players[0].hp, 8);
+  assert.equal(chalice.battle.phase, "optional");
+  play(chalice, "equipment", sixes);
+  assert.equal(chalice.players[0].hp, 9);
 });
 
 test("骑士精神固定点数，破咒钉限怪物且百宝袋不受锁具咒影响", () => {

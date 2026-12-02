@@ -1,5 +1,5 @@
-import { cards } from "../cards.mjs";
-import { englishCards } from "./cards-en.mjs";
+import { cards } from "../cards.mjs?v=20261202b";
+import { englishCards } from "./cards-en.mjs?v=20261202b";
 
 // These strings come from saved/local games as well as older room servers.
 // Keep the authoritative action IDs and saved Chinese prose out of the display conversion.
@@ -84,6 +84,11 @@ const phrases = new Map(
     查看并确认装备判定: "Review and confirm the equipment check",
     "再行动一次，或转入防御": "Attack again or switch to defense",
     "确认放弃将按死亡结算，返回起点": "Confirm surrender to respawn at Start",
+    确认向对手投降: "Confirm surrender to your opponent",
+    确认邀请对手快速战斗: "Confirm the Quick Battle invitation",
+    等待对方回应快速战斗请求: "Waiting for your opponent to respond",
+    "快速战斗结束，请查看结果": "Quick Battle complete. Review the result.",
+    等待胜者执行斩杀: "Waiting for the winner to execute",
     战斗结算中: "Resolving battle",
     战斗判定: "Combat roll",
     攻击判定: "Attack roll",
@@ -124,6 +129,14 @@ const phrases = new Map(
     选择目标: "Choose a target",
     双方展开骑士对决: "Apply Chivalry to both duelists",
     确认放弃并重生: "Confirm surrender and respawn",
+    投降: "Surrender",
+    确认投降: "Confirm surrender",
+    斩杀: "Execute",
+    快速战斗: "Quick Battle",
+    发送快速战斗请求: "Send Quick Battle invitation",
+    接受快速战斗: "Accept Quick Battle",
+    拒绝快速战斗: "Decline Quick Battle",
+    结束平局: "Accept draw",
     继续战斗: "Continue fighting",
     放弃战斗: "Surrender",
     再次行动: "Attack again",
@@ -213,12 +226,12 @@ const messages = [
     "{p} forfeited by disconnecting and returned to Start. {q} may choose an upgrade.",
   ],
   [
-    "{p} 赢得决斗。{q} 的防御点数 +1。胜者已净化骑士精神，本次无升级。",
-    "{p} won the duel. {q} gained 1 Defense. The winner dispelled Chivalry and receives no upgrade.",
+    "{p} 赢得决斗。{q} 的{stat}点数 +1。胜者已净化骑士精神，本次无升级。",
+    "{p} won the duel. {q} gained 1 {stat}. The winner dispelled Chivalry and receives no upgrade.",
   ],
   [
-    "{p} 赢得决斗。{q} 的防御点数 +1。",
-    "{p} won the duel. {q} gained 1 Defense.",
+    "{p} 赢得决斗。{q} 的{stat}点数 +1。",
+    "{p} won the duel. {q} gained 1 {stat}.",
   ],
   ["{p} 赢得决斗，获得 1 次升级。", "{p} won the duel and gained an upgrade."],
   [
@@ -340,6 +353,11 @@ const messages = [
     "{p} activated {card}: {n}, {result}.",
   ],
   ["{p}放弃战斗，按死亡结算。", "{p} surrendered and suffered defeat."],
+  ["{p}邀请对手快速战斗。", "{p} invited their opponent to Quick Battle."],
+  ["{p}拒绝了快速战斗请求。", "{p} declined the Quick Battle invitation."],
+  ["{p}接受了快速战斗请求。", "{p} accepted the Quick Battle invitation."],
+  ["{p}已投降，等待对方斩杀。", "{p} surrendered and is awaiting execution."],
+  ["{p}斩杀了{q}。", "{p} executed {q}."],
   ["{p}发动了震魂锤。", "{p} activated the Shock Hammer."],
   [
     "需要 1 至 {n} 名不同的玩家",

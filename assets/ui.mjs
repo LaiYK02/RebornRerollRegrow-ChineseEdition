@@ -1,5 +1,5 @@
-import { cards, monsterTierLabels } from "../cards.mjs";
-import { t, cardFor } from "./i18n.mjs";
+import { cards } from "../cards.mjs";
+import { t, cardFor } from "./i18n.mjs?v=20261202b";
 export const esc = (x = "") =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -460,22 +460,41 @@ function knight(p, cls) {
     'deg">'
   );
 }
+export function snareLabel(p) {
+  const penalty = "−" + Math.abs(p.movePenalty);
+  return (
+    cardFor("i17").name +
+    " · " +
+    t("下次移动判定 ", "Next movement check ") +
+    penalty
+  );
+}
 export function pawns(players) {
   return (
     '<div class="pawns" data-count="' +
     players.length +
     '">' +
     players
-      .map(
-        (p) =>
-          '<span class="pawn" style="--pc:' +
+      .map((p) => {
+        const snared = p.movePenalty < 0;
+        const label = snared ? esc(p.name + " · " + snareLabel(p)) : "";
+        return (
+          '<span class="pawn"' +
+          (snared ? ' data-snared title="' + label + '"' : "") +
+          ' style="--pc:' +
           colorsafe(p.color) +
           '"><b>' +
           esc(p.name) +
           "</b>" +
           knight(p, "token-knight") +
-          "</span>",
-      )
+          (snared
+            ? '<span class="snare-badge" aria-hidden="true">−' +
+              esc(Math.abs(p.movePenalty)) +
+              "</span>"
+            : "") +
+          "</span>"
+        );
+      })
       .join("") +
     "</div>"
   );
@@ -530,7 +549,11 @@ export function board(g) {
             path: t(" · 预计经过", " · On the preview route"),
             destination: t(" · 预计停止位置", " · Expected stop"),
             final: t(" · 预计结算落点", " · Expected landing space"),
-          }[previewState] || "");
+          }[previewState] || "") +
+          residents
+            .filter((p) => p.movePenalty < 0)
+            .map((p) => " · " + p.name + " · " + snareLabel(p))
+            .join("");
         const pic = tilePictures[tile.type] || tile.biome;
         const style =
           "--zone:" +
@@ -637,6 +660,13 @@ function monsterName(b) {
 function laneLabel(index) {
   return index ? t("右侧", "Right") : t("左侧", "Left");
 }
+function combatantDefeated(g, id) {
+  return (
+    (id === monsterFighter
+      ? g.battle.hp
+      : g.players.find((p) => p.id === id)?.hp) <= 0
+  );
+}
 
 function combatCard(id, p, b, active, role = "", enemy = null) {
   const monster = id === monsterFighter || !!enemy;
@@ -648,7 +678,6 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
     '<article class="combat-card' +
     (active ? " combat-current" : "") +
     (monster ? " combat-monster" : "") +
-    (enemy?.hp === 0 ? " combat-enemy-defeated" : "") +
     (enemy?.targeted ? " combat-target" : "") +
     (enemy?.attacking ? " combat-enemy-attacking" : "") +
     '" data-combatant="' +
@@ -672,15 +701,12 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
         [0, 1]
           .map((index) => {
             const target = index === 2 - b.slimes;
-            const defeated = index === 0 && b.slimes === 1;
-            const hp = defeated ? 0 : target ? b.hp : b.maxHp;
+            if (index === 0 && b.slimes === 1)
+              return '<div class="split-slime empty-combat-seat" aria-hidden="true"></div>';
+            const hp = target ? b.hp : b.maxHp;
             return (
-              '<div class="split-slime ' +
-              (target
-                ? 'target" data-combat-focus'
-                : defeated
-                  ? 'defeated"'
-                  : '"') +
+              '<div class="split-slime' +
+              (target ? ' target" data-combat-focus' : '"') +
               ">" +
               art("n01", "battle-art") +
               hearts(hp, b.maxHp) +
@@ -688,9 +714,7 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
               laneLabel(index) +
               (target
                 ? t(" · 当前目标", " · Target")
-                : defeated
-                  ? t(" · 已击败", " · Defeated")
-                  : t(" · 等待出战", " · Waiting")) +
+                : t(" · 等待出战", " · Waiting")) +
               "</b></div>"
             );
           })
@@ -802,9 +826,14 @@ function battleTargets(g) {
 function battleEffects(g, seats, options) {
   const b = g.battle,
     c = cardFor(b.form || b.monster);
+  const monsterStanding =
+    b.monster &&
+    (b.enemies?.length
+      ? b.enemies.some((enemy) => enemy.hp > 0)
+      : !combatantDefeated(g, monsterFighter));
   const abilities =
     b.effectEntries || (b.effects || []).map((label) => ({ label }));
-  const body = b.monster
+  const body = monsterStanding
     ? '<section class="monster-effects"><h4>' +
       t("怪物能力", "Monster Abilities") +
       "</h4>" +
@@ -825,16 +854,21 @@ function battleEffects(g, seats, options) {
   const names = new Map(
     seats
       .filter(([id]) => id !== monsterFighter || !b.enemies?.length)
+      .filter(([id]) => !combatantDefeated(g, id))
       .map(([id]) => [
         id,
         g.players.find((p) => p.id === id)?.name || monsterName(b),
       ]),
   );
-  for (const [index, enemy] of (b.enemies || []).entries())
-    names.set(
-      enemy.id,
-      laneLabel(index) + " · " + (cardFor(enemy.form)?.name || monsterName(b)),
-    );
+  for (const [index, enemy] of (b.enemies || []).entries()) {
+    if (enemy.hp > 0)
+      names.set(
+        enemy.id,
+        laneLabel(index) +
+          " · " +
+          (cardFor(enemy.form)?.name || monsterName(b)),
+      );
+  }
   const sections = [];
   for (const id of names.keys()) {
     const statuses =
@@ -914,7 +948,9 @@ function battleEffects(g, seats, options) {
     "</h3>" +
     body +
     sections.join("") +
-    (c?.quote ? '<p class="quote">' + textLines(c.quote) + "</p>" : "") +
+    (monsterStanding && c?.quote
+      ? '<p class="quote">' + textLines(c.quote) + "</p>"
+      : "") +
     "</aside>"
   );
 }
@@ -945,6 +981,12 @@ export function battle(g) {
         '<div class="enemy-line">' +
         b.enemies
           .map((enemy, index) => {
+            if (enemy.hp <= 0)
+              return (
+                '<div class="combat-seat empty-combat-seat" data-enemy-lane="' +
+                index +
+                '" aria-hidden="true"></div>'
+              );
             const lane = laneLabel(index);
             const attacking = b.attackingEnemy === index;
             const awaitingDefense = b.enemyAttackQueue?.includes(index);
@@ -956,15 +998,13 @@ export function battle(g) {
               b.attackingEnemy == null;
             const label =
               lane +
-              (enemy.hp <= 0
-                ? t(" · 已击败", " · Defeated")
-                : attacking
-                  ? t(" · 正在攻击", " · Attacking")
-                  : awaitingDefense
-                    ? t(" · 待防御", " · Pending attack")
-                    : targeted
-                      ? t(" · 当前目标", " · Target")
-                      : "");
+              (attacking
+                ? t(" · 正在攻击", " · Attacking")
+                : awaitingDefense
+                  ? t(" · 待防御", " · Pending attack")
+                  : targeted
+                    ? t(" · 当前目标", " · Target")
+                    : "");
             return (
               '<div class="combat-seat" data-enemy-lane="' +
               index +
@@ -982,6 +1022,8 @@ export function battle(g) {
         "</div>"
       );
     }
+    if (combatantDefeated(g, id))
+      return '<div class="combat-seat empty-combat-seat" aria-hidden="true"></div>';
     return (
       '<div class="combat-seat">' +
       combatCard(
@@ -1044,6 +1086,14 @@ const commandIcons = {
   return: "step",
   resolve: "map",
   confirm: "key",
+  quickBattle: "dice",
+  confirmQuick: "dice",
+  acceptQuick: "flag",
+  rejectQuick: "close",
+  cancelQuick: "close",
+  quickSurrender: "flag",
+  finishQuickDraw: "flag",
+  execute: "sword",
   confirmAttack: "key",
   confirmEquipment: "key",
   "check:accept": "key",
@@ -1181,10 +1231,15 @@ function choiceControls(g, actions, menu, selected) {
         "</div>"
       : surrender
         ? '<div class="choice-header"><b>' +
-          t(
-            "放弃战斗将按死亡结算，返回起点。",
-            "Surrendering counts as a defeat. You will return to Start.",
-          ) +
+          (g.battle.monster
+            ? t(
+                "放弃战斗将按死亡结算，返回起点。",
+                "Surrendering counts as a defeat. You will return to Start.",
+              )
+            : t(
+                "确认放弃后，将由对手斩杀并结算决斗。",
+                "If you surrender, your opponent must choose Execute to resolve the duel.",
+              )) +
           "</b></div>"
         : "") +
     '<div class="action-row">' +
@@ -1198,6 +1253,183 @@ function choiceControls(g, actions, menu, selected) {
         )
       : "") +
     "</div></div>"
+  );
+}
+
+const quickBattlePhases = new Set([
+  "quickConfirm",
+  "quickOffer",
+  "quickResult",
+  "pvpExecute",
+]);
+const quickPanelActions = new Set([
+  "confirmQuick",
+  "cancelQuick",
+  "acceptQuick",
+  "rejectQuick",
+  "quickSurrender",
+  "finishQuickDraw",
+  "execute",
+]);
+
+function quickBattleReport(result, fighterName) {
+  const { rounds, strikes, draw, winnerId, fighters, history, reason } = result;
+  const header = (labels) =>
+    "<thead><tr>" +
+    labels.map((label) => '<th scope="col">' + label + "</th>").join("") +
+    "</tr></thead>";
+  const statHeaders = header([
+    t("骑士", "Knight"),
+    t("生命", "HP"),
+    t("攻击", "Attacks"),
+    t("命中", "Hits"),
+    t("伤害", "Damage"),
+  ]);
+  const hasReflection = history?.some((row) => row.thornDamage > 0);
+  const checkHeaders = header([
+    t("轮次", "Round"),
+    t("交锋", "Exchange"),
+    t("攻击值", "Attack"),
+    t("防御值", "Defense"),
+    t("实伤", "Damage"),
+    ...(hasReflection ? [t("反伤", "Reflected")] : []),
+  ]);
+  const cells = (...values) =>
+    values.map((value) => "<td>" + esc(value) + "</td>").join("");
+  return (
+    '<p class="quick-battle-result"><strong>' +
+    (draw
+      ? t("平局", "Draw")
+      : esc(fighterName(winnerId)) + t(" 获胜", " wins")) +
+    "</strong> · " +
+    t(
+      esc(rounds) + " 轮",
+      esc(rounds) + (rounds === 1 ? " round" : " rounds"),
+    ) +
+    " · " +
+    t(
+      esc(strikes) + " 次攻击",
+      esc(strikes) + (strikes === 1 ? " strike" : " strikes"),
+    ) +
+    "</p>" +
+    (reason === "quiet"
+      ? '<p class="quick-battle-reason">' +
+        t(
+          "连续 5 轮无人受到实际伤害，按剩余生命判定结果。",
+          "Five consecutive rounds passed without damage. Remaining HP decided the result.",
+        ) +
+        "</p>"
+      : "") +
+    '<table class="quick-battle-fighters">' +
+    statHeaders +
+    "<tbody>" +
+    fighters
+      .map(
+        (fighter) =>
+          '<tr data-quick-fighter="' +
+          esc(fighter.id) +
+          '"><th scope="row">' +
+          esc(fighterName(fighter.id)) +
+          "</th>" +
+          cells(
+            fighter.startHp + " → " + fighter.endHp,
+            fighter.strikes,
+            fighter.hits,
+            fighter.damage,
+          ) +
+          "</tr>",
+      )
+      .join("") +
+    "</tbody></table>" +
+    (history?.length
+      ? '<section class="quick-battle-checks"><h3 id="quick-checks-heading">' +
+        (history.length < strikes
+          ? t("近期判定", "Recent Checks")
+          : t("判定记录", "Combat Checks")) +
+        '</h3><div class="quick-battle-history" aria-labelledby="quick-checks-heading" tabindex="0"><table>' +
+        checkHeaders +
+        "<tbody>" +
+        history
+          .map(
+            (row) =>
+              "<tr>" +
+              cells(
+                row.round,
+                fighterName(row.attackerId) +
+                  " → " +
+                  fighterName(row.defenderId),
+                row.attack,
+                row.defense,
+                row.damage +
+                  (row.hit
+                    ? t(" · 命中", " · Hit")
+                    : t(" · 未命中", " · Miss")),
+                ...(hasReflection ? [row.thornDamage || 0] : []),
+              ) +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div></section>"
+      : "")
+  );
+}
+
+function quickBattlePanel(g, actions) {
+  const { battle: b } = g;
+  if (!quickBattlePhases.has(b?.phase)) return "";
+  const fighterName = (id) =>
+    g.players.find((player) => player.id === id)?.name || t("骑士", "Knight");
+  const requester = esc(fighterName(b.duelDecision?.requesterId));
+  const opponent = esc(fighterName(b.duelDecision?.opponentId));
+  const winner = esc(fighterName(b.execution?.winnerId));
+  const loser = esc(
+    fighterName(b.execution?.loserId || b.quickResult?.loserId),
+  );
+  const result = b.quickResult;
+  const heading = result
+    ? t("快速战斗结果", "Quick Battle Results")
+    : b.phase === "pvpExecute"
+      ? t("决斗结果", "Duel Result")
+      : t("快速战斗", "Quick Battle");
+  let message;
+  if (b.phase === "quickConfirm") {
+    message = t(
+      `邀请 ${opponent} 进行快速战斗。双方同意后才会模拟决斗。`,
+      `Invite ${opponent} to Quick Battle. Simulation begins only if both players agree.`,
+    );
+  } else if (b.phase === "quickOffer") {
+    message = t(
+      `${requester} 邀请 ${opponent} 进行快速战斗。`,
+      `${requester} invited ${opponent} to Quick Battle.`,
+    );
+  } else if (b.phase === "pvpExecute") {
+    message = t(
+      `等待 ${winner} 斩杀 ${loser}，然后结算决斗。`,
+      `Waiting for ${winner} to choose Execute and defeat ${loser}.`,
+    );
+  } else if (!result?.draw) {
+    message = t(
+      `等待 ${loser} 确认放弃。随后由胜方斩杀。`,
+      `Waiting for ${loser} to surrender. The winner then selects Execute.`,
+    );
+  } else {
+    message = t(
+      "确认平局后继续游戏。",
+      "Confirm the draw to continue the game.",
+    );
+  }
+  return (
+    '<section class="quick-battle-panel" aria-labelledby="quick-battle-heading">' +
+    '<h2 id="quick-battle-heading">' +
+    heading +
+    "</h2>" +
+    '<div class="quick-battle-body"><p class="quick-battle-message">' +
+    message +
+    "</p>" +
+    (result ? quickBattleReport(result, fighterName) : "") +
+    '</div><div class="quick-battle-actions">' +
+    actions.map(renderAction).join("") +
+    "</div></section>"
   );
 }
 
@@ -1296,21 +1528,41 @@ function milestones(players) {
   );
 }
 
-function monsterLevels(levels) {
-  const englishTiers = {
-    normal: "Normal Monsters",
-    elite: "Elite Monsters",
-    boss: "Bosses",
-  };
-  const rows = Object.entries(monsterTierLabels).map(([tier, label]) => {
-    const level = esc(levels?.[tier] ?? 0);
-    return `<div data-monster-tier="${tier}"><dt>${t(label, englishTiers[tier])}</dt><dd>${t(level + " 级", "Level " + level)} <small>${t("攻防判定", "Attack and defense checks")} +${level}</small></dd></div>`;
+function monsterLevels(level, breakdown = []) {
+  const bonus = esc(level ?? 0);
+  const rows = regions.map(([biome]) => {
+    const { players = 0, points = 0 } =
+      breakdown.find((row) => row.biome === biome) || {};
+    const count = esc(players);
+    const playersLabel = t(
+      count + " 名玩家",
+      count + (players === 1 ? " player" : " players"),
+    );
+    return (
+      '<div data-monster-region="' +
+      biome +
+      '"><dt>' +
+      regionLabel(biome) +
+      "</dt><dd>+" +
+      esc(points) +
+      "<small>" +
+      playersLabel +
+      "</small></dd></div>"
+    );
   });
   return (
     '<details id="monster-levels" class="field-panel"><summary>' +
     icon("skull") +
-    t("怪物等级", "Monster Levels") +
+    t("怪物等级", "Monster Level") +
+    ' <b class="monster-level-value">' +
+    bonus +
+    "</b>" +
     '</summary><dl class="field-panel-body monster-level-list">' +
+    '<div class="monster-level-total"><dt>' +
+    t("攻防判定", "Attack and defense checks") +
+    "</dt><dd>+" +
+    bonus +
+    "</dd></div>" +
     rows.join("") +
     "</dl></details>"
   );
@@ -1342,6 +1594,11 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
     win = g.players.find((p) => p.id === g.winner);
   const actions = combatResolving ? [] : g.actions || [];
   const surrender = actions.find((a) => a.id === "surrender");
+  const hasQuickPanel =
+    !combatResolving && quickBattlePhases.has(g.battle?.phase);
+  const quickActions = hasQuickPanel
+    ? actions.filter((a) => quickPanelActions.has(a.id))
+    : [];
   const menu = combatResolving ? null : g.itemMenu || g.battle?.itemMenu;
   const inlineChoices = g.battle && !combatResolving ? battleTargets(g) : [];
   const items = actions.filter((a) => actionItem(a));
@@ -1363,6 +1620,7 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
     (a) =>
       a !== surrender &&
       a.id !== "skipOffline" &&
+      !quickActions.includes(a) &&
       !offers.includes(a) &&
       !inlineChoices.includes(a) &&
       !a.id.startsWith("replace:") &&
@@ -1436,7 +1694,8 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
           equipmentTargetPanel(
             menu,
             inlineChoices.filter((a) => a.source === "gear"),
-          )
+          ) +
+          (hasQuickPanel ? quickBattlePanel(g, quickActions) : "")
         : rewards
           ? '<div class="reward-board" aria-hidden="true" inert>' +
             board(g) +
@@ -1474,8 +1733,8 @@ export function game(r, solo, combatResolving = false, handSelection = null) {
     "</div></div>" +
     '<div class="exit-dock">' +
     milestones(g.players) +
-    monsterLevels(g.monsterLevels) +
-    (g.battle?.monster && !win
+    monsterLevels(g.monsterLevel, g.monsterLevelBreakdown) +
+    (g.battle && !win && (g.battle.monster || g.battle.actors?.includes(r.you))
       ? '<button type="button" class="surrender-button"' +
         (surrender ? ' data-action="surrender"' : " disabled") +
         ' aria-label="' +

@@ -165,3 +165,43 @@ test("all published card and effect names, and the live log formats, have Englis
   for (const [source, expected] of messages)
     assert.equal(gameText(source, ["Alex", "Robin"]), expected);
 });
+
+test("Quick Battle and surrender translate actions and outcomes without changing IDs or player names", () => {
+  const players = [
+    { id: "a", name: "快速骑士" },
+    { id: "b", name: "Robin" },
+  ];
+  const src = {
+    players,
+    actor: "a",
+    prompt: "快速骑士 · 等待胜者执行斩杀",
+    actions: [
+      { id: "execute", label: "斩杀" },
+      { id: "acceptQuick", label: "接受快速战斗" },
+      { id: "finishQuickDraw", label: "结束平局" },
+    ],
+    log: [
+      "快速骑士邀请对手快速战斗。",
+      "Robin接受了快速战斗请求。",
+      "快速骑士已投降，等待对方斩杀。",
+      "Robin斩杀了快速骑士。",
+      "Robin 赢得决斗。快速骑士 的攻击点数 +1。",
+      "快速骑士 的攻击提升 1 点。",
+    ],
+  };
+  const en = localizeGame(src, "en");
+  assert.deepEqual(en.actions, [
+    { id: "execute", label: "Execute" },
+    { id: "acceptQuick", label: "Accept Quick Battle" },
+    { id: "finishQuickDraw", label: "Accept draw" },
+  ]);
+  assert.equal(en.prompt, "快速骑士 · Waiting for the winner to execute");
+  assert.deepEqual(en.log, [
+    "快速骑士 invited their opponent to Quick Battle.",
+    "Robin accepted the Quick Battle invitation.",
+    "快速骑士 surrendered and is awaiting execution.",
+    "Robin executed 快速骑士.",
+    "Robin won the duel. 快速骑士 gained 1 Attack.",
+    "快速骑士 gained 1 Attack.",
+  ]);
+});

@@ -4,7 +4,7 @@ import { readFile, access } from "node:fs/promises";
 import { cards } from "./cards.mjs";
 import { newGame, view } from "./game.mjs";
 import { startBattle } from "./battle.mjs";
-import { setLanguage } from "./assets/i18n.mjs";
+import { setLanguage } from "./assets/i18n.mjs?v=20261202b";
 import * as ui from "./assets/ui.mjs";
 const { art, battle, board, game: renderGame } = ui;
 
@@ -47,15 +47,28 @@ function makeGameRoom(overrides = {}) {
   };
 }
 
-test("怪物等级按钮展开各级别的实时判定加成", () => {
+test("怪物等级按钮显示共享等级及四地区玩家贡献", () => {
   const html = renderGame(
-    makeGameRoom({ monsterLevels: { normal: 2, elite: 0, boss: 4 } }),
+    makeGameRoom({
+      monsterLevel: 5,
+      monsterLevelBreakdown: [
+        { biome: "plain", players: 0, points: 0 },
+        { biome: "desert", players: 1, points: 2 },
+        { biome: "rainforest", players: 1, points: 3 },
+        { biome: "volcano", players: 0, points: 0 },
+      ],
+    }),
     false,
   );
-  assert.match(html, /<details id="monster-levels"[^>]*><summary>.*?怪物等级/);
-  assert.match(html, /data-monster-tier="normal".*?普通怪物.*?2.*?\+2/);
-  assert.match(html, /data-monster-tier="elite".*?精英怪物.*?0.*?\+0/);
-  assert.match(html, /data-monster-tier="boss".*?头目.*?4.*?\+4/);
+  assert.match(
+    html,
+    /<details id="monster-levels"[^>]*><summary>.*?怪物等级.*?5/,
+  );
+  assert.match(
+    html,
+    /data-monster-region="desert".*?流金沙漠.*?\+2.*?1 名玩家/,
+  );
+  assert.equal([...html.matchAll(/data-monster-region=/g)].length, 4);
 });
 
 test("English localizes static screen and accessibility labels without changing action IDs", () => {
@@ -85,7 +98,7 @@ test("English localizes static screen and accessibility labels without changing 
       game,
       /Choose a Reward Card.*data-card-choice="take:i02".*alt="Minor Healing Potion".*Recover 2 HP\./,
     );
-    assert.match(game, /Monster Levels.*Attack and defense checks/);
+    assert.match(game, /Monster Level.*Attack and defense checks/);
     assert.doesNotMatch(game, /5 copies|\p{Script=Han}/u);
     assert.equal(ui.regionLabel("rainforest"), "Rainforest");
     assert.equal(ui.tileLabel("legendaryChest"), "Legendary Treasure");
@@ -266,6 +279,92 @@ test("决斗的挑战者居左、原驻玩家居右，且高亮随行动者切�
   );
 });
 
+test("决斗中显示放弃和快速战斗，确认放弃会交由对手处决", () => {
+  const state = newGame(roster);
+  startBattle(state, { attackerId: "0", defenderId: "2" });
+  const g = view(state, "0");
+  const room = { you: "0", hostId: "0", game: g, chat: [] };
+  g.actions = [
+    { id: "surrender", label: "放弃" },
+    { id: "quickBattle", label: "快速战斗" },
+  ];
+  const html = renderGame(room, false);
+  assert.match(html, /data-action="quickBattle"/);
+  assert.match(html, /data-action="surrender"/);
+  g.battle.phase = "surrenderConfirm";
+  g.actions = [
+    { id: "confirmSurrender", label: "确认放弃" },
+    { id: "cancelSurrender", label: "继续战斗" },
+  ];
+  const confirmation = renderGame(room, false);
+  assert.match(confirmation, /由对手斩杀/);
+  assert.match(confirmation, /data-action="confirmSurrender"/);
+  assert.doesNotMatch(confirmation, /data-action="execute"/);
+});
+
+test("快速战斗结果显示两骑士的模拟战绩，每方只收到当前可执行行动", () => {
+  const state = newGame(roster);
+  startBattle(state, { attackerId: "0", defenderId: "2" });
+  const g = view(state, "0");
+  const room = { you: "0", hostId: "0", game: g, chat: [] };
+  g.battle.duelDecision = { requesterId: "0", opponentId: "2" };
+  g.battle.phase = "quickOffer";
+  g.actions = [
+    { id: "acceptQuick", label: "接受" },
+    { id: "rejectQuick", label: "拒绝" },
+  ];
+  let html = renderGame(room, false);
+  assert.match(
+    html,
+    /quick-battle-panel.*?黎明.*?黄昏.*?data-action="acceptQuick".*?data-action="rejectQuick"/,
+  );
+  assert.equal([...html.matchAll(/data-action="acceptQuick"/g)].length, 1);
+  g.battle.phase = "quickResult";
+  g.battle.quickResult = {
+    rounds: 3,
+    strikes: 6,
+    winnerId: "2",
+    loserId: "0",
+    draw: false,
+    reason: "knockout",
+    fighters: [
+      { id: "0", startHp: 4, endHp: 0, strikes: 3, hits: 2, damage: 2 },
+      { id: "2", startHp: 5, endHp: 3, strikes: 3, hits: 3, damage: 4 },
+    ],
+    history: [
+      {
+        round: 2,
+        attackerId: "0",
+        defenderId: "2",
+        attack: 7,
+        defense: 8,
+        hit: false,
+        damage: 0,
+        thornDamage: 1,
+      },
+    ],
+  };
+  g.actions = [{ id: "quickSurrender", label: "放弃" }];
+  html = renderGame(room, false);
+  assert.match(
+    html,
+    /3 轮.*?6 次攻击.*?黎明.*?4.*?0.*?黄昏.*?5.*?3.*?data-action="quickSurrender"/,
+  );
+  assert.match(
+    html,
+    /近期判定.*class="quick-battle-history".*反伤.*黎明 → 黄昏.*<td>7<\/td><td>8<\/td><td>0 · 未命中<\/td><td>1<\/td>/,
+  );
+  assert.doesNotMatch(html, /data-action="execute"/);
+  g.battle.phase = "pvpExecute";
+  g.battle.execution = { winnerId: "2", loserId: "0" };
+  g.battle.quickResult.reason = "quiet";
+  g.actions = [{ id: "execute", label: "处决" }];
+  html = renderGame(room, false);
+  assert.match(html, /quick-battle-actions.*data-action="execute"/);
+  assert.match(html, /连续 5 轮无人受到实际伤害/);
+  assert.doesNotMatch(html, /data-action="quickSurrender"/);
+});
+
 test("野怪战中骑士居左，怪物和活跃分裂体有独立动画目标", () => {
   const state = newGame(roster);
   startBattle(state, {
@@ -278,6 +377,15 @@ test("野怪战中骑士居左，怪物和活跃分裂体有独立动画目标",
     html,
     /data-combatant="0".*combat-target" data-combatant="\$monster:0".*当前目标.*data-combatant="\$monster:1"/,
   );
+});
+
+test("单人或决斗中的倒下骑士不留下卡面、名字和状态栏", () => {
+  const state = newGame(roster);
+  startBattle(state, { attackerId: "0", defenderId: "2" });
+  state.players[2].hp = 0;
+  const stage = battle(view(state, "0"));
+  assert.match(stage, /empty-combat-seat/);
+  assert.doesNotMatch(stage, /data-combatant="2"|data-effect-target="2"|黄昏/);
 });
 
 test("骰子以完整格子排入可用空间，过多时保留剩余骰子的页", () => {
@@ -321,7 +429,25 @@ test("棋盘显示香蕉皮，两只分裂史莱姆同时显示并标出当前�
   );
   state.battle.enemies[0].hp = 0;
   state.battle.targetIndex = 1;
-  assert.match(battle(view(state, "0")), /左侧 · 已击败.*右侧 · 当前目标/);
+  const remaining = battle(view(state, "0"));
+  assert.match(remaining, /data-enemy-lane="0"[^>]*><\/div>.*右侧 · 当前目标/);
+  assert.doesNotMatch(
+    remaining,
+    /data-combatant="\$monster:0"|左侧 · 史莱姆|已击败/,
+  );
+});
+
+test("缚足绳标记随棋子显示，并在下一次移动判定消耗后消失", () => {
+  const state = newGame(roster);
+  state.players[0].movePenalty = -2;
+  const html = board(view(state, "0"));
+  assert.match(html, /aria-label="1[^"]*黎明[^"]*缚足绳[^"]*−2/);
+  assert.match(html, /class="pawn" data-snared[^>]*>.*class="snare-badge"/);
+  state.players[0].movePenalty = 0;
+  assert.doesNotMatch(
+    board(view(state, "0")),
+    /data-snared|class="snare-badge"/,
+  );
 });
 
 test("五名玩家的棋子同格可见，四名同伴平均分列", () => {

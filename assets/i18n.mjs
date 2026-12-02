@@ -1,5 +1,5 @@
-import { cards } from "../cards.mjs";
-import { englishCards } from "./cards-en.mjs";
+import { cards } from "../cards.mjs?v=20261202b";
+import { englishCards } from "./cards-en.mjs?v=20261202b";
 
 const knight = {
   id: "knight",

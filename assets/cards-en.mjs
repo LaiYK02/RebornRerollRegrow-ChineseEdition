@@ -102,7 +102,7 @@ export const englishCards = {
   l05: card(
     "Thorn Armor",
     LEGENDARY,
-    "Add 3 to your defense result. After a successful defense, deal 1 actual damage back to the attacker.\nDeal 1 more actual damage for every full 5 points by which your defense result exceeds their attack result.",
+    "Add 3 to your defense result. After a successful defense, deal 1 actual damage back to the attacker.\nDeal 1 more actual damage for every full 10 points by which your defense result exceeds their attack result.",
   ),
   l06: card(
     "Shock Hammer",
@@ -133,7 +133,7 @@ export const englishCards = {
   l12: card(
     "Sanguine Chalice",
     LEGENDARY,
-    "Each round, after dealing damage, you may make one check.\nOn a 4–6, recover 1 HP. On a 1–3, the check fails.",
+    "After each instance of actual damage you deal, you may make a check. Damage from passive effects can also trigger this check.\nOn a 4–6, recover 1 HP. On a 1–3, the check fails.",
   ),
   l13: card(
     "Homeward Seal",

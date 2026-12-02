@@ -51,9 +51,9 @@ The board runs through the Plains, Desert, Rainforest, and Volcano in that order
 
 Each monster in a group tracks its own HP. Attack the leftmost surviving monster first, then the one on the right. During the monsters' attack phase, every surviving monster that can attack does so in order from left to right. Make a separate defense check against each attack.
 
-Normal monsters, Elite monsters, and Seven Sins bosses each share a level across the whole game. All three tiers start at level 0. When a player kills a monster, its tier gains one level. When a monster kills a player, its tier loses one level, to a minimum of 0. Each level adds 1 to both attack and defense results for every monster of that tier. The Primordial King uses its own rules.
+Normal monsters, Elite monsters, and Seven Sins bosses share one global level. Add the weights of the regions currently occupied by all seated players, including offline players. Each player in the Plains contributes 0, the Desert 1, the Rainforest 2, and the Volcano 3. One player in the Desert, two in the Rainforest, and one in the Volcano give a monster level of 8.
 
-Each monster in a group counts separately. Level changes apply immediately to surviving monsters of the same tier. Surrendering resolves the battle as a player death and leaves the monster's level as it was. Open Monster Levels in the lower-right corner to see each tier's current level and bonuses.
+The level updates as players move. Each level adds 1 to every eligible monster's attack and defense results. HP stays the same. Defeating a monster, losing a battle, or surrendering does not change the level by itself. The Primordial King uses its own rules. Open Monster Level in the lower-right corner to see the current level and bonuses.
 
 When you defeat a monster, claim the rewards for its tier.
 
@@ -62,7 +62,7 @@ When you defeat a monster, claim the rewards for its tier.
 
 When you die, return to Start and recover to 10 HP. Respawning grants no upgrade by itself. Outside a player duel, discard one piece of legendary equipment if you have any. If Homeward Seal triggers and is discarded when you die, it counts toward that discard. If you die fighting a monster, reset the encounter to its starting state.
 
-Starting in round 10, returning to Start with Attack, Defense, and Action all at 1 triggers a full-screen announcement. The first says “Reborn: [player name] is still a lowly recruit.” Later returns that meet the conditions say “Reborn: [player name] respawned. Again. Damn it.”
+Starting in round 10, returning to Start with Attack, Defense, and Action all at 1 triggers a full-screen announcement. The first says “Reborn: [player name] is still a lowly recruit.” Later returns that meet the conditions say “Reborn: [player name] respawned. Again. Damn it.” The player then permanently gains 1 Attack Point.
 
 During a monster battle, you may select Surrender. Confirm to resolve the battle as a death, or cancel to continue fighting. If you use an item to escape a Normal, Elite, or Seven Sins encounter, the monsters retain their current HP and any split forms.
 
@@ -72,9 +72,13 @@ Same-space skirmish. After resolving terrain, if the arriving player shares a sp
 
 Battle space duel (PvP). If two eligible players share a Battle space, a formal duel begins immediately. If several eligible players are there, challenge the one who arrived first. If neither a duel nor a skirmish starts on the current space, challenge the earliest eligible arrival on another Battle space. The player who arrived first is the defending champion and attacks first. Offline players and players equipped with the Truce Banner are exempt from formal duels.
 
-In a standard duel settlement, the loser permanently gains 1 Defense Point and respawns at Start without discarding equipment. The loser also chooses a stat to increase permanently for the winner by 1. If the winner personally dispelled Chivalry during that duel, they receive the loot only. For loot, the winner chooses one of the loser's face-up equipment cards or face-down item cards.
+In a standard duel settlement, the loser permanently gains 1 Attack Point and respawns at Start without discarding equipment. The loser also chooses a stat to increase permanently for the winner by 1. If the winner personally dispelled Chivalry during that duel, they receive the loot only. For loot, the winner chooses one of the loser's face-up equipment cards or face-down item cards.
+
+Either player may surrender during a duel. After they confirm surrender, their opponent selects Execute and the standard duel settlement applies.
 
 After five consecutive complete duel rounds with zero actual damage to either player, compare their current HP. The player with more HP wins and the standard duel settlement applies. Equal HP ends the duel in a draw, with neither player receiving an upgrade or loot.
+
+Each player may send one Quick Battle invitation per duel. If the opponent accepts, the game rolls and resolves attacks, defenses, and passive equipment effects automatically. Items and equipment effects that require a manual choice are unavailable. Quick Battle shows its result after a knockout or five consecutive complete rounds with zero actual damage. If there is a winner, the loser selects Surrender, then the winner selects Execute to apply the standard duel settlement. In a draw, the invited player selects Accept draw to end the duel.
 
 A player who disconnects during a duel forfeits and returns to Start. Both players keep their cards. The winner chooses one of their own stats to increase permanently by 1. If both players disconnect at the same time, both return to Start.
 
@@ -86,6 +90,7 @@ A full-screen announcement appears when a player disconnects. Outside a duel, al
 • Buff. Positive numerical modifiers stack. Buffs can be dispelled.
 • Disarmed. You cannot attack on your next turn. You may still act this turn if you have Action Points remaining. This status can be dispelled.
 • Stunned. You cannot attack or defend on your next turn. Stun does not stack and can be cleansed.
+• Snared. A marker appears on your pawn and your next movement result is reduced by 2. The marker clears when the penalty is used up or cleansed.
 
 6. Monster cards
 
@@ -189,14 +194,14 @@ For the legendary equipment discard after death, see section 3.
 02 Soulcleaver. Deal +1 actual damage.
 03 Sigil of Certainty. Your damage checks always succeed. This effect takes priority over Lust's single-die rule.
 04 Phoenix's Tear. Revive once at full HP, then discard this card.
-05 Thorn Armor. Add 3 to your defense result. After a successful defense, deal 1 actual damage back to the attacker, plus 1 more for every full 5 points by which your defense result exceeds their attack result.
+05 Thorn Armor. Add 3 to your defense result. After a successful defense, deal 1 actual damage back to the attacker, plus 1 more for every full 10 points by which your defense result exceeds their attack result.
 06 Shock Hammer. If your attack result is even, you may Stun the enemy for one turn. The current turn counts as that turn.
 07 Adversity Crest. At 6 HP or more, gain 1 Attack Point. At 5 HP or less, gain 1 Defense Point.
 08 Truce Banner. You are immune to player duels (PvP).
 09 Duelist's Bloodblade. During a player duel, subtract 2 from your attack and defense results and deal +2 actual damage.
 10 Calamity Cloak. You are immune to all special terrain effects, including the Desert's backward step, the Rainforest movement check, and Volcano damage.
 11 Wayfarer's Healing Boots. Recover 1 HP each time you move.
-12 Sanguine Chalice. Each round, after dealing damage, you may make a check. On a 4–6, recover 1 HP. On a 1–3, the check fails.
+12 Sanguine Chalice. After each instance of actual damage you deal, you may make a check. Damage from passive effects can also trigger this check. On a 4–6, recover 1 HP. On a 1–3, the check fails.
 13 Homeward Seal. When you return to Start, permanently gain 1 Attack Point, 1 Defense Point, and 1 Action Point, then discard this card. It triggers whether you return alive or after death.
 14 Threefold War Sigil. For every 5 Action Points you have, gain 1 additional Attack Point and 1 additional Defense Point.
 15 Siming, Blade of Fate. Once per battle, you may prevent an instance of lethal damage.

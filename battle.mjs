@@ -1,13 +1,14 @@
-import {
-  badgeBonus,
-  cards,
-  monsterProfile,
-  monsterTier,
-  monsterTierLabels,
-} from "./cards.mjs";
+import { badgeBonus, cards, monsterProfile } from "./cards.mjs";
 
 const MONSTER = "$monster";
 const COMBAT_EVENT_LIMIT = 24;
+const duelActionPhases = new Set([
+  "attack",
+  "attackReview",
+  "defend",
+  "reaction",
+]);
+const quickHistoryLimit = 20;
 const COMBAT_FRAME_FIELDS = [
   "actors",
   "first",
@@ -84,7 +85,6 @@ const newFighter = () => ({
   curseLocks: [],
   turns: 0,
   survived: false,
-  chalice: 0,
 });
 const activeEnemy = (b) => b.enemies?.[b.targetIndex];
 const displayFighter = (b, id) =>
@@ -179,17 +179,25 @@ function changeHP(s, id, delta) {
   }
 }
 
-function changeMonsterLevel(s, change) {
-  const tier = monsterTier(s.battle.form);
-  if (!tier) return;
-  const levels = (s.monsterLevels ??= {});
-  const previous = levels[tier] ?? 0;
-  const level = Math.max(0, previous + change);
-  if (level === previous) return;
-  levels[tier] = level;
-  log(
-    s,
-    `${monsterTierLabels[tier]}${change > 0 ? "升" : "降"}至 ${level} 级。`,
+const biomeWeights = { plain: 0, desert: 1, rainforest: 2, volcano: 3 };
+
+export function monsterLevelBreakdown(s) {
+  const counts = { plain: 0, desert: 0, rainforest: 0, volcano: 0 };
+  for (const p of s.players) {
+    const biome = s.board?.[p.pos - 1]?.biome ?? "plain";
+    if (Object.hasOwn(counts, biome)) counts[biome]++;
+  }
+  return Object.entries(counts).map(([biome, players]) => ({
+    biome,
+    players,
+    points: players * biomeWeights[biome],
+  }));
+}
+
+export function monsterLevel(s) {
+  return monsterLevelBreakdown(s).reduce(
+    (total, region) => total + region.points,
+    0,
   );
 }
 
@@ -211,10 +219,7 @@ function applyDamage(s, id, amount, source) {
     p.hp = 10;
     log(s, `${p.name}消耗凤凰之泪，满血复活。`);
   }
-  if (!hp(s, id) && s.battle.monster) {
-    if (id === MONSTER && source === s.battle.first) changeMonsterLevel(s, 1);
-    if (source === MONSTER && id === s.battle.first) changeMonsterLevel(s, -1);
-  }
+  if (s.quickStats && source) s.quickStats[source].damage += lost;
   return lost;
 }
 
@@ -291,8 +296,8 @@ function debuffed(s, id) {
   );
 }
 
-function levelBonus(s, form = s.battle.form) {
-  return s.monsterLevels?.[monsterTier(form)] ?? 0;
+function levelBonus(s) {
+  return s.battle.monster === "final" ? 0 : monsterLevel(s);
 }
 
 function monsterStats(s, index = s.battle.targetIndex) {
@@ -311,7 +316,7 @@ function monsterStats(s, index = s.battle.targetIndex) {
   }
   atk += (v.growth || 0) + (v.rage || 0);
   def -= v.erosion || 0;
-  const bonus = levelBonus(s, enemy?.form || b.form);
+  const bonus = levelBonus(s);
   return {
     atk: Math.max(0, atk + bonus),
     def: Math.max(0, def + bonus),
@@ -396,7 +401,13 @@ export function refreshBattleStats(s) {
           optional: "选择是否发动装备效果",
           equipmentCheck: "查看并确认装备判定",
           openingFollowup: "先声双刃 · 再行动一次，或转入防御",
-          surrenderConfirm: "确认放弃将按死亡结算，返回起点",
+          surrenderConfirm: b.monster
+            ? "确认放弃将按死亡结算，返回起点"
+            : "确认向对手投降",
+          quickConfirm: "确认邀请对手快速战斗",
+          quickOffer: "等待对方回应快速战斗请求",
+          quickResult: "快速战斗结束，请查看结果",
+          pvpExecute: "等待胜者执行斩杀",
         }[b.phase] || "战斗结算中";
 }
 
@@ -878,7 +889,7 @@ function resolveStrike(s) {
     target = rival(b, actor),
     a = b.attackRoll,
     d = b.defenseRoll;
-  const frame = combatFrame(s);
+  const frame = s.quickStats ? null : combatFrame(s);
   const { hit, margin, shield } = checkStrikes(s);
   b.shield -= shield;
   if (shield) log(s, `护盾抵挡 ${shield} 点攻击判定，剩余耐久 ${b.shield}。`);
@@ -932,7 +943,7 @@ function resolveStrike(s) {
   if (gearCount(s, target, "l05") && !hit && !d.failed && !b.shock) {
     const thorn =
       1 +
-      Math.floor(Math.max(0, -margin) / 5) +
+      Math.floor(Math.max(0, -margin) / 10) +
       gearCount(s, target, "l02") +
       gearCount(s, target, "c17") +
       gearCount(s, actor, "c17");
@@ -952,6 +963,22 @@ function resolveStrike(s) {
   };
   b.lastDice = { attack: a.dice, defense: d.dice };
   b.strikeResult = strikeResult(hit);
+  if (s.quickStats) {
+    const stats = s.quickStats[actor];
+    stats.strikes++;
+    if (hit) stats.hits++;
+    s.quickHistory.push({
+      round: b.round,
+      attackerId: actor,
+      defenderId: target,
+      attack: a.total,
+      defense: d.total,
+      hit,
+      damage,
+      thornDamage,
+    });
+    if (s.quickHistory.length > quickHistoryLimit) s.quickHistory.shift();
+  }
   b.spent++;
   b.remaining--;
   if (actor === MONSTER && hit && effect(s, "b01.2")) {
@@ -959,7 +986,7 @@ function resolveStrike(s) {
     log(s, `${name(s, MONSTER)}获得一次追击。`);
   }
   const ended = checkEnd(s);
-  recordCombatEvent(s, frame, actor, target, hit);
+  if (frame) recordCombatEvent(s, frame, actor, target, hit);
   b.optional = [];
   if (!ended && !hit && !d.cannot && !b.shock && gearCount(s, target, "c12"))
     b.optional.push({ id: target, card: "c12" });
@@ -967,12 +994,7 @@ function resolveStrike(s) {
     [actor, damage],
     [target, thornDamage],
   ]) {
-    if (
-      dealt &&
-      hp(s, id) > 0 &&
-      gearCount(s, id, "l12") &&
-      b.fighters[id].chalice !== b.round
-    ) {
+    if (dealt && hp(s, id) > 0 && gearCount(s, id, "l12")) {
       b.optional.push({ id, card: "l12" });
     }
   }
@@ -1310,17 +1332,45 @@ function itemChoices(s, id) {
 
 export function battleActions(s, id) {
   const b = s.battle;
-  if (!b || b.phase === "done" || b.actorId !== id) return [];
+  if (!b || b.phase === "done" || !b.actors.includes(id)) return [];
+  const canAsk =
+    !b.monster &&
+    !b.itemMenu &&
+    !b.redistribute &&
+    !b.pendingOutcome &&
+    duelActionPhases.has(b.phase);
+  const duelChoices = [];
+  if (canAsk) {
+    if (!b.quickInviters?.includes(id))
+      duelChoices.push(action("quickBattle", "快速战斗"));
+    duelChoices.push(action("surrender", "投降"));
+  }
+  if (b.actorId !== id) return duelChoices;
   if (b.itemMenu) return itemMenuChoices(s, id);
   if (b.phase === "surrenderConfirm")
     return [
-      action("confirmSurrender", "确认放弃并重生"),
+      action("confirmSurrender", b.monster ? "确认放弃并重生" : "确认投降"),
       action("cancelSurrender", "继续战斗"),
     ];
+  if (b.phase === "quickConfirm")
+    return [
+      action("confirmQuick", "发送快速战斗请求"),
+      action("cancelQuick", "取消"),
+    ];
+  if (b.phase === "quickOffer")
+    return [
+      action("acceptQuick", "接受快速战斗"),
+      action("rejectQuick", "拒绝快速战斗"),
+    ];
+  if (b.phase === "quickResult")
+    return b.quickResult.draw
+      ? [action("finishQuickDraw", "结束平局")]
+      : [action("quickSurrender", "投降")];
+  if (b.phase === "pvpExecute") return [action("execute", "斩杀")];
   const choices = battlePhaseActions(s, id);
   if (b.monster && !b.pendingOutcome)
     choices.push(action("surrender", "放弃战斗"));
-  return choices;
+  return choices.concat(duelChoices);
 }
 
 function battlePhaseActions(s, id) {
@@ -1530,12 +1580,147 @@ function finishEquipment(s, apply) {
   if (b.pendingOutcome || !checkEnd(s)) afterStrike(s);
 }
 
+function pauseDuel(b, id, phase) {
+  b.pausedDuel = { phase: b.phase, actorId: b.actorId };
+  b.duelDecision = { requesterId: id, opponentId: rival(b, id) };
+  b.phase = phase;
+  b.actorId = id;
+}
+
+function resumeDuel(b) {
+  Object.assign(b, b.pausedDuel);
+  delete b.pausedDuel;
+  delete b.duelDecision;
+}
+
+function awaitExecution(s, loserId) {
+  const b = s.battle;
+  const winnerId = rival(b, loserId);
+  delete b.pausedDuel;
+  delete b.duelDecision;
+  b.execution = { winnerId, loserId };
+  b.phase = "pvpExecute";
+  b.actorId = winnerId;
+  log(s, `${name(s, loserId)}已投降，等待对方斩杀。`);
+}
+
+// The preview starts at the suspended check. Its private dice, equipment and
+// events never enter the live game while the players are reading the result.
+function simulateDuel(s, rng) {
+  const b = s.battle;
+  const fighters = b.actors.map((id) => ({
+    id,
+    startHp: hp(s, id),
+    endHp: 0,
+    strikes: 0,
+    hits: 0,
+    damage: 0,
+  }));
+  const sim = {
+    battle: structuredClone(b),
+    players: b.actors.map((id) => structuredClone(player(s, id))),
+    log: [],
+    quickHistory: [],
+    quickStats: Object.fromEntries(fighters.map((f) => [f.id, f])),
+  };
+  const duel = sim.battle;
+  resumeDuel(duel);
+  const startingRound = duel.round;
+  while (!duel.outcome) {
+    switch (duel.phase) {
+      case "attack":
+        if (cantAttack(sim, duel.side)) endTurn(sim);
+        else if (duel.remaining <= 0) afterStrike(sim);
+        else attackRoll(sim, rng);
+        break;
+      case "attackReview":
+        duel.phase = "defend";
+        duel.actorId = rival(duel, duel.side);
+        break;
+      case "defend":
+        defenseRoll(sim, rng);
+        break;
+      case "reaction":
+        resolveStrike(sim);
+        break;
+      case "optional":
+        finishEquipment(sim, false);
+        break;
+      case "openingFollowup":
+        endTurn(sim);
+        break;
+      default:
+        throw new Error("当前无法执行此战斗行动。");
+    }
+  }
+  const { winnerId = null, loserId = null } = duel.outcome;
+  for (const f of fighters) f.endHp = hp(sim, f.id);
+  b.quickResult = {
+    rounds: duel.round - startingRound + 1,
+    strikes: fighters.reduce((sum, f) => sum + f.strikes, 0),
+    winnerId,
+    loserId,
+    draw: duel.outcome.type === "pvpDraw",
+    reason: loserId && hp(sim, loserId) <= 0 ? "knockout" : "quiet",
+    fighters,
+    history: sim.quickHistory,
+  };
+  b.quickSettlement = sim.players.map(({ id, hp, gear }) => ({ id, hp, gear }));
+  b.phase = "quickResult";
+  b.actorId = loserId || b.duelDecision.opponentId;
+  delete b.pausedDuel;
+  delete b.duelDecision;
+}
+
+function commitQuickSettlement(s) {
+  for (const { id, hp, gear } of s.battle.quickSettlement || []) {
+    Object.assign(player(s, id), { hp, gear });
+  }
+  delete s.battle.quickSettlement;
+}
+
+function executeOpponent(s) {
+  const b = s.battle;
+  const { winnerId, loserId } = b.execution;
+  b.side = winnerId;
+  b.attackRoll = b.defenseRoll = null;
+  b.strikeResult = strikeResult(true);
+  const frame = combatFrame(s);
+  commitQuickSettlement(s);
+  player(s, loserId).hp = 0;
+  log(s, `${name(s, winnerId)}斩杀了${name(s, loserId)}。`);
+  setOutcome(s, { type: "pvpWin", winnerId, loserId });
+  recordCombatEvent(s, frame, winnerId, loserId, true);
+}
+
 export function actBattle(s, id, actionId, rng = Math.random) {
   const b = s.battle;
   const chosen = battleActions(s, id).find((a) => a.id === actionId);
   if (!chosen) throw new Error("当前无法执行此战斗行动。");
   const [verb, card, arg] = actionId.split(":");
-  if (verb === "surrender") {
+  if (verb === "quickBattle") pauseDuel(b, id, "quickConfirm");
+  else if (verb === "cancelQuick") resumeDuel(b);
+  else if (verb === "confirmQuick") {
+    (b.quickInviters ??= []).push(id);
+    b.phase = "quickOffer";
+    b.actorId = b.duelDecision.opponentId;
+    log(s, `${name(s, id)}邀请对手快速战斗。`);
+  } else if (verb === "rejectQuick") {
+    log(s, `${name(s, id)}拒绝了快速战斗请求。`);
+    resumeDuel(b);
+  } else if (verb === "acceptQuick") {
+    log(s, `${name(s, id)}接受了快速战斗请求。`);
+    simulateDuel(s, rng);
+  } else if (verb === "finishQuickDraw") {
+    commitQuickSettlement(s);
+    setOutcome(s, { type: "pvpDraw" });
+  } else if (verb === "quickSurrender") awaitExecution(s, id);
+  else if (verb === "execute") executeOpponent(s);
+  else if (verb === "surrender" && !b.monster)
+    pauseDuel(b, id, "surrenderConfirm");
+  else if (verb === "cancelSurrender" && !b.monster) resumeDuel(b);
+  else if (verb === "confirmSurrender" && !b.monster) awaitExecution(s, id);
+  else if (verb === "surrender") {
     b.surrenderFrom = b.phase;
     b.phase = "surrenderConfirm";
   } else if (verb === "cancelSurrender") {
@@ -1605,7 +1790,6 @@ export function actBattle(s, id, actionId, rng = Math.random) {
     if (b.reactors.length) b.actorId = b.reactors[0];
     else resolveStrike(s);
   } else if (verb === "equipment") {
-    if (b.optional[0].card === "l12") b.fighters[id].chalice = b.round;
     b.equipmentFlip = false;
     b.equipmentRoll = makeRoll(
       s,
