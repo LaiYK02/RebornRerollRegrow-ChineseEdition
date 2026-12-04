@@ -10,8 +10,7 @@ import { gameText, localizeGame } from "./assets/game-en.mjs?v=20261202b";
 import {
   esc,
   icon,
-  art,
-  cardEffects,
+  portraitCard,
   textLines,
   formatElapsed,
   offlineVotePrompt,
@@ -19,7 +18,6 @@ import {
   regionLabel,
   tiles,
   tileLabel,
-  hearts,
   button,
   menu,
   lobby,
@@ -32,7 +30,7 @@ import {
   pawns,
   snareLabel,
   parityLabel,
-} from "./assets/ui.mjs?v=20261202b";
+} from "./assets/ui.mjs?v=20261204";
 
 const $ = (s) => document.querySelector(s);
 const app = $("#app"),
@@ -305,10 +303,8 @@ function atlas(filter = "全部") {
             '<button data-detail="' +
             id +
             '">' +
-            art(id) +
-            "<span>" +
-            esc(cardFor(id).name) +
-            "</span></button>",
+            portraitCard(id, "gallery") +
+            "</button>",
         )
         .join("") +
       "</div>",
@@ -321,31 +317,8 @@ function detail(id, back = false, confirm = null) {
   if (!c) return;
   modal(
     c.name,
-    '<div class="entry-detail"><span class="kicker">' +
-      esc(c.kind) +
-      '</span><div class="card-detail-art">' +
-      art(id) +
-      "</div><h2>" +
-      esc(c.name) +
-      "</h2>" +
-      (c.hp
-        ? "<p>" +
-          hearts(c.hp, c.hp) +
-          "<br>" +
-          t("攻击 ", "Attack ") +
-          (id === "final"
-            ? t("对手防御 × 4", "opponent's Defense × 4")
-            : c.atk) +
-          t(" · 防御 ", " · Defense ") +
-          (id === "final"
-            ? t("对手攻击 × 4", "opponent's Attack × 4")
-            : c.def) +
-          "</p>"
-        : "") +
-      '<div class="card-effects">' +
-      cardEffects(c) +
-      "</div>" +
-      (c.quote ? '<p class="quote">' + textLines(c.quote) + "</p>" : "") +
+    '<div class="entry-detail">' +
+      portraitCard(id, "detail") +
       "</div>" +
       (confirm
         ? '<div class="card-confirmation">' +

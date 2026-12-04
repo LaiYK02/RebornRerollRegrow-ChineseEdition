@@ -58,6 +58,7 @@ export const icon = (k) =>
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
   (paths[k] || paths.dice) +
   "</svg>";
+const cardArtVersion = "?v=20261204";
 export function art(id, cls = "") {
   return (
     '<img class="' +
@@ -69,7 +70,9 @@ export function art(id, cls = "") {
     ["knight", "magicdie", "camp", "portal", "chest", "bag"].includes(id)
       ? id
       : "knight") +
-    '.jpg">'
+    ".jpg" +
+    cardArtVersion +
+    '">'
   );
 }
 export function textLines(value) {
@@ -92,6 +95,121 @@ export function cardEffects(card) {
         "</span>",
     )
     .join("");
+}
+function cardTheme(id) {
+  if (id === "knight") return "knight";
+  if (id === "final") return "monster-final";
+  const kind = cards[id]?.kind;
+  if (kind === "普通装备") return "gear-common";
+  if (kind === "传说装备") return "gear-legendary";
+  return (
+    {
+      n: "monster-normal",
+      e: "monster-elite",
+      b: "monster-boss",
+      i: "item",
+    }[id?.[0]] || "knight"
+  );
+}
+function portraitStat(stat, value, description = value) {
+  const attack = stat === "attack";
+  const label =
+    (attack ? t("攻击 ", "Attack ") : t("防御 ", "Defense ")) + description;
+  return (
+    '<span class="portrait-stat" data-card-stat="' +
+    stat +
+    '" title="' +
+    esc(label) +
+    '" aria-label="' +
+    esc(label) +
+    '">' +
+    icon(attack ? "sword" : "shield") +
+    "<b>" +
+    esc(value) +
+    "</b></span>"
+  );
+}
+function portraitHp(hp, max = hp) {
+  const label = t("生命 ", "HP ") + hp + " / " + max;
+  return (
+    '<span class="portrait-hp" title="' +
+    esc(label) +
+    '" aria-label="' +
+    esc(label) +
+    '">' +
+    icon("heart") +
+    "<b>" +
+    esc(hp) +
+    "</b></span>"
+  );
+}
+
+export function portraitCard(id, mode = "summary") {
+  const card = cardFor(id);
+  if (!card) return "";
+  const theme = cardTheme(id);
+  const monster = theme.startsWith("monster-");
+  const inspect = mode === "detail";
+  const wrapper = inspect ? "article" : "span";
+  const name = esc(card.name);
+  const label = monster
+    ? ""
+    : '<small class="portrait-kind">' + esc(card.kind) + "</small>";
+  const title = inspect
+    ? '<h2 class="card-name">' + name + "</h2>"
+    : '<strong class="card-name">' + name + "</strong>";
+  const stats = card.hp
+    ? id === "final"
+      ? portraitStat(
+          "attack",
+          "×4",
+          t("对手防御 × 4", "opponent's Defense × 4"),
+        ) +
+        portraitStat(
+          "defense",
+          "×4",
+          t("对手攻击 × 4", "opponent's Attack × 4"),
+        )
+      : portraitStat("attack", card.atk) + portraitStat("defense", card.def)
+    : "";
+  const effects = mode === "gallery" ? "" : cardEffects(card);
+  const quote = inspect && card.quote;
+  const rules =
+    effects || quote
+      ? '<span class="portrait-rules">' +
+        (theme === "item"
+          ? '<small class="portrait-effect">' +
+            t("使用效果", "Effect") +
+            "</small>"
+          : "") +
+        '<span class="card-effects">' +
+        effects +
+        "</span>" +
+        (quote ? '<span class="quote">' + textLines(quote) + "</span>" : "") +
+        "</span>"
+      : "";
+  return (
+    "<" +
+    wrapper +
+    ' class="card-face" data-card-theme="' +
+    theme +
+    '">' +
+    (inspect
+      ? '<header class="portrait-title">'
+      : '<span class="portrait-title">') +
+    label +
+    title +
+    (inspect ? "</header>" : "</span>") +
+    '<span class="portrait-art">' +
+    art(id) +
+    stats +
+    "</span>" +
+    (card.hp ? portraitHp(card.hp) : "") +
+    rules +
+    "</" +
+    wrapper +
+    ">"
+  );
 }
 export function formatElapsed(ms) {
   const seconds = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -165,23 +283,12 @@ export const button = (cmd, label, ic = "", classes = "soft", extra = "") =>
   label +
   "</button>";
 function knightShowcard() {
-  const knight = cardFor("knight");
   return (
     '<button type="button" class="showcard" data-detail="knight" aria-label="' +
     t("查看初始骑士", "Inspect the starting knight") +
-    '"><div class="card-inner"><div class="card-art">' +
-    art("knight") +
-    '<span class="corner">' +
-    icon("sword") +
-    '</span><span class="corner defense">1</span></div><div class="card-info"><small>' +
-    t("角色卡 · 骑士", "Character · Knight") +
-    "</small><h3>" +
-    esc(knight.name) +
-    '</h3><div class="card-meta">' +
-    hearts(10) +
-    "<small>" +
-    t("英雄 / 01", "HERO / 01") +
-    "</small></div></div></div></button>"
+    '">' +
+    portraitCard("knight", "gallery") +
+    "</button>"
   );
 }
 export function menu(profile, resume) {
@@ -453,7 +560,9 @@ function knight(p, cls) {
   return (
     '<img class="' +
     cls +
-    '" src="./assets/cards/knight.jpg" alt="' +
+    '" src="./assets/cards/knight.jpg' +
+    cardArtVersion +
+    '" alt="' +
     t("骑士", "Knight") +
     '" style="--hue:' +
     angle +
@@ -591,7 +700,9 @@ export function board(g) {
             ? '<span class="trap-marker">' + icon("skull") + " −1</span>"
             : "") +
           (tile.banana
-            ? '<img class="banana-marker" src="./assets/cards/i10.jpg" alt="' +
+            ? '<img class="banana-marker" src="./assets/cards/i10.jpg' +
+              cardArtVersion +
+              '" alt="' +
               t("香蕉皮", "Banana peel") +
               '">'
             : "") +
@@ -670,10 +781,14 @@ function combatantDefeated(g, id) {
 
 function combatCard(id, p, b, active, role = "", enemy = null) {
   const monster = id === monsterFighter || !!enemy;
+  const form = monster ? enemy?.form || b.form || b.monster : "knight";
+  const split = monster && !enemy && b.slimes;
   const name = monster
     ? cardFor(enemy?.form)?.name || monsterName(b)
     : p?.name || t("骑士", "Knight");
   const stats = monster ? enemy || b : b.combatants?.[id] || p;
+  const hp = monster ? stats.hp : (p?.hp ?? 10);
+  const maxHp = monster ? stats.maxHp : 10;
   return (
     '<article class="combat-card' +
     (active ? " combat-current" : "") +
@@ -684,7 +799,9 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
     esc(id) +
     '"' +
     (active ? ' aria-current="true"' : "") +
-    '><header class="combat-name"><h3>' +
+    ' data-card-theme="' +
+    cardTheme(form) +
+    '"><header class="combat-name portrait-title"><h3>' +
     esc(name) +
     "</h3>" +
     (active || role
@@ -695,8 +812,8 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
           : "") +
         "</div>"
       : "") +
-    "</header>" +
-    (monster && !enemy && b.slimes
+    '</header><div class="combat-portrait portrait-art">' +
+    (split
       ? '<div class="slime-pair">' +
         [0, 1]
           .map((index) => {
@@ -720,22 +837,18 @@ function combatCard(id, p, b, active, role = "", enemy = null) {
           })
           .join("") +
         "</div>"
-      : (monster
-          ? art(enemy?.form || b.form || b.monster, "battle-art")
-          : knight(p || {}, "battle-art token-knight")) +
-        hearts(
-          monster ? stats.hp : (p?.hp ?? 10),
-          monster ? stats.maxHp : 10,
-        )) +
-    '<div class="combat-stats"><span>' +
-    icon("sword") +
-    t(" 攻击 ", " Attack ") +
-    esc(stats?.atk ?? "—") +
-    "</span><span>" +
-    icon("shield") +
-    t(" 防御 ", " Defense ") +
-    esc(stats?.def ?? "—") +
-    "</span></div>" +
+      : monster
+        ? art(form, "battle-art")
+        : knight(p || {}, "battle-art token-knight")) +
+    portraitStat("attack", stats?.atk ?? "—") +
+    portraitStat("defense", stats?.def ?? "—") +
+    "</div>" +
+    (split
+      ? ""
+      : '<div class="combat-vitals">' +
+        portraitHp(hp, maxHp) +
+        hearts(hp, maxHp) +
+        "</div>") +
     (monster &&
     !enemy &&
     b.rageBonus !== undefined &&
@@ -1129,18 +1242,6 @@ function renderAction(a) {
   );
 }
 
-function cardSummary(id) {
-  const card = cardFor(id);
-  return (
-    art(id) +
-    '<strong class="card-name">' +
-    esc(card?.name) +
-    '</strong><span class="card-effects">' +
-    cardEffects(card) +
-    "</span>"
-  );
-}
-
 function handCards(me, items, menu, selected, replacements) {
   return (
     '<div class="item-hand' +
@@ -1194,7 +1295,7 @@ function handCards(me, items, menu, selected, replacements) {
           "deg;--fan-drop:" +
           offset * offset * 20 +
           'px">' +
-          cardSummary(card) +
+          portraitCard(card) +
           "</button>"
         );
       })
@@ -1441,7 +1542,7 @@ function rewardPanel(offers, pending) {
     '<button type="button" class="reward-card" data-card-choice="' +
     esc(action.id) +
     '">' +
-    cardSummary(action.card) +
+    portraitCard(action.card) +
     "</button>";
   return (
     '<section class="reward-panel" aria-labelledby="reward-heading"><h2 id="reward-heading">' +
@@ -1449,7 +1550,7 @@ function rewardPanel(offers, pending) {
     '</h2><div class="reward-cards">' +
     (pending
       ? '<article class="reward-card pending-card">' +
-        cardSummary(pending.card) +
+        portraitCard(pending.card) +
         "</article>"
       : offers.map(showCard).join("")) +
     "</div></section>"
@@ -1470,7 +1571,7 @@ function equipmentTargetPanel(menu, choices) {
     '</h2><div class="reward-cards">' +
     (gear
       ? '<article class="reward-card pending-card">' +
-        cardSummary(gear) +
+        portraitCard(gear) +
         "</article>"
       : choices
           .map(
@@ -1478,7 +1579,7 @@ function equipmentTargetPanel(menu, choices) {
               '<button type="button" class="reward-card" data-action="' +
               esc(option.id) +
               '">' +
-              cardSummary(option.effectKey) +
+              portraitCard(option.effectKey) +
               "</button>",
           )
           .join("")) +

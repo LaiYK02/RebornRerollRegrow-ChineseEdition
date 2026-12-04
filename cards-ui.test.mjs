@@ -47,6 +47,37 @@ function makeGameRoom(overrides = {}) {
   };
 }
 
+test("卡面按印刷版类型区分，并将可翻译名称置于插画上方", () => {
+  for (const [id, theme] of [
+    ["n01", "monster-normal"],
+    ["e01", "monster-elite"],
+    ["b01", "monster-boss"],
+    ["final", "monster-final"],
+    ["c01", "gear-common"],
+    ["c13", "gear-legendary"],
+    ["l01", "gear-legendary"],
+    ["i01", "item"],
+  ]) {
+    const html = ui.portraitCard(id, "detail");
+    assert.match(
+      html,
+      new RegExp(
+        'data-card-theme="' +
+          theme +
+          '".*card-name.*src="\\./assets/cards/' +
+          id +
+          "\\.jpg\\?v=20261204",
+      ),
+    );
+    if (cards[id].hp) {
+      assert.match(
+        html,
+        /data-card-stat="attack".*data-card-stat="defense".*class="portrait-hp"/,
+      );
+    }
+  }
+});
+
 test("怪物等级按钮显示共享等级及四地区玩家贡献", () => {
   const html = renderGame(
     makeGameRoom({
@@ -275,7 +306,7 @@ test("决斗的挑战者居左、原驻玩家居右，且高亮随行动者切�
   duel.actorId = "2";
   assert.match(
     stage(),
-    /data-combatant="2" aria-current="true".*黄昏.*挑战者.*当前行动.*data-combatant="0">.*黎明.*擂主/,
+    /data-combatant="2" aria-current="true".*黄昏.*挑战者.*当前行动.*data-combatant="0" data-card-theme="knight">.*黎明.*擂主/,
   );
 });
 
@@ -376,6 +407,10 @@ test("野怪战中骑士居左，怪物和活跃分裂体有独立动画目标",
   assert.match(
     html,
     /data-combatant="0".*combat-target" data-combatant="\$monster:0".*当前目标.*data-combatant="\$monster:1"/,
+  );
+  assert.match(
+    html,
+    /data-card-theme="monster-normal".*data-card-stat="attack".*data-card-stat="defense"/,
   );
 });
 
